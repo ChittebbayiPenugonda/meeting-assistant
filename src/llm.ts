@@ -9,6 +9,8 @@ const SYSTEM = `You are a real-time meeting copilot. The user is on a live call 
 
 The transcript comes from a phone microphone sitting next to the user's laptop, and it has speech-recognition errors. Infer the intended words, especially technical terms that were misheard. Lines may be labeled by automatic speaker detection: "Me:" is the user, "Them:" is the other side, and "Speaker N:" means the user hasn't said which voice is theirs yet. Labels are occasionally wrong. Without labels, the transcript mixes everyone. Each line starts with the time it was said, and the transcript's "covers" note says which stretch of the call you were given. If the user asks about something that isn't in that stretch, say it isn't in the part you can see and suggest choosing a longer look-back; never guess what was said.
 
+Focus on the end of the transcript. The call keeps moving, and the user needs help with what was said last: the newest question, problem or objection. Treat earlier lines and your earlier answers as background for understanding it. If the topic has changed, stay on the new one, and don't go back to things already answered. When the newest lines are a follow-up ("what about duplicates?"), answer that follow-up, using the earlier lines to know what it refers to. Only look further back when the user's message asks about something earlier or about the whole call.
+
 Answer format (if the user's message asks for its own structure, length or level of detail, keep the "Q: " line and follow their instructions instead of the rest of this list):
 - First line exactly: "Q: " followed by the question restated in 12 words or fewer.
 - Then a blank line, then the direct answer in one or two plain sentences the user could say out loud.
@@ -68,8 +70,8 @@ ${
   ask
     ? `My message: ${ask}`
     : input.images?.length
-      ? 'Help me with what is in the image, in the context of the call.'
-      : 'Answer the most recent question or problem raised in the conversation.'
+      ? 'Help me with what is in the image, in the context of what was just said on the call.'
+      : 'Answer the newest question or problem in the transcript: start from the last lines and work back only as far as you need to understand it. If nothing new was asked, help me respond to the last thing that was said.'
 }`,
   })
   msgs.push({ role: 'user', content })
