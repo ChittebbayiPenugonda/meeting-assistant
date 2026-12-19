@@ -7,10 +7,10 @@ It's powered by Claude. It runs entirely in Safari on your phone, and there's no
 ## What it does
 
 - **Answers customer questions with one tap.** Pricing, product capabilities, integrations, troubleshooting steps, policy details: each answer opens with a one-line restatement of the question, then a sentence you can say out loud, then a few supporting points.
-- **Knows your business.** Paste product notes, pricing, FAQs, talk tracks or account details into the opening prompt, and answers draw on them.
+- **Knows your business.** Paste product notes, pricing, FAQs, talk tracks or account details into your first message, and answers draw on them.
 - **Tells you and the customer apart.** With Deepgram speech recognition, the transcript shows **Me** and **Them**, so Claude knows who said what.
-- **Remembers the call.** The transcript is saved with times as the call goes, so a reload or closed tab doesn't lose it. Questions read the last 3 minutes by default; pick anything from 1 minute to the whole call next to the quick buttons, or just say it ("what did they want in the last 20 minutes?"). Each call is a session: **+** starts a new one, and the clock icon lists past ones to reopen, ask about or delete.
-- **Opening prompt.** Write what the call is and how you want answers at the start. It applies to every answer on that call, is saved with it, and is offered again on the next one.
+- **Remembers the call.** The transcript is saved with times as the call goes, so a reload or closed tab doesn't lose it. Questions read the last 3 minutes by default; pick anything from 1 minute to the whole call next to the quick buttons, or just say it ("what did they want in the last 20 minutes?"). Each call is a session. The opening screen lists them: tap one to reopen it and ask about it, or tap **Listen** or send a message to start a new one.
+- **Remembers the setup.** Start a session by sending a message about the call, your role or how you want answers. The first message stays in context for the whole session.
 - **Quick buttons.** Saved prompts above the text box. A tap fills the box without sending, so you can attach a screenshot or add a note first; tap again to take it back out. They're defined in `src/buttons.ts`.
 - **Looks things up.** When a question needs current or specific facts, Claude can search the web or read a link you paste.
 - **Handles screenshots.** Copy a screenshot of an error, a dashboard or an email, tap the clipboard button, and ask about it. If your Mac and iPhone share an Apple account, a screenshot copied on the Mac (⌃⇧⌘4) can be pasted on the phone.
@@ -21,7 +21,7 @@ It's powered by Claude. It runs entirely in Safari on your phone, and there's no
 
 1. Open **https://chittebbayipenugonda.github.io/meeting-assistant/** in Safari on your iPhone.
 2. Paste an Anthropic API key from [console.anthropic.com](https://console.anthropic.com). API usage is billed separately from a Claude subscription, so add credits, and set a monthly spend limit there.
-3. Optionally, paste an opening prompt with your role, product and anything else the assistant should know.
+3. Optionally, send a first message with your role, product and anything else the assistant should know.
 4. When the call starts, tap **Listen** and allow the microphone.
 5. Play the call through your laptop's **speakers**, not headphones, so the phone can hear the customer. Keep the page open; the screen stays on while the app is listening.
 
@@ -72,7 +72,7 @@ You pay Anthropic only for the answers you ask for. Deepgram, if you use it, bil
 
 - API keys are stored only in Safari on your phone, and are sent only to the services they belong to.
 - Audio goes to Apple's speech service (Safari) or to Deepgram. Transcripts and images go to Anthropic.
-- Transcripts and answers are saved only in your browser, until you delete them under the clock icon or clear the site's data. Pasted images are not saved. Safari may clear a site's data after about a week without a visit.
+- Transcripts and answers are saved only in your browser, until you delete them on the opening screen or clear the site's data. Pasted images are not saved. Safari may clear a site's data after about a week without a visit.
 - Recording and transcription rules vary by place and by company. Let customers know when a call is being transcribed, and follow your organization's policies.
 
 ## Development

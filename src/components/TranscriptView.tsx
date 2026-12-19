@@ -8,7 +8,6 @@ export function TranscriptView({
   expanded,
   onToggle,
   onPickMe,
-  placeholder,
   hint,
 }: {
   finals: Seg[]
@@ -17,7 +16,6 @@ export function TranscriptView({
   expanded: boolean
   onToggle: () => void
   onPickMe: (spk: string) => void
-  placeholder: string
   hint?: React.ReactNode
 }) {
   const groups = group(finals)
@@ -35,6 +33,8 @@ export function TranscriptView({
     const el = lines.current
     if (el && following.current) el.scrollTop = el.scrollHeight
   }, [finals, interim, expanded, me])
+
+  if (empty && !hint) return null // nothing heard yet: leave the room for answers
 
   return (
     <div className="transcript" onClick={onToggle}>
@@ -73,7 +73,6 @@ export function TranscriptView({
           {interim.text}
         </div>
       )}
-      {empty && <span className="muted">{placeholder}</span>}
       </div>
     </div>
   )

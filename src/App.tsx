@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ask, describeError, splitAnswer, type Turn } from './llm'
-import { loadOpening, loadSettings, saveOpening, saveSettings, type Settings } from './settings'
+import { loadSettings, saveSettings, type Settings } from './settings'
 import { createWebSpeech, webSpeechSupported } from './speech/webSpeech'
 import { createDeepgram } from './speech/deepgram'
 import type { SpeechEngine } from './speech/types'
@@ -9,7 +9,7 @@ import { AnswerCard, type Exchange } from './components/AnswerCard'
 import { SettingsSheet } from './components/SettingsSheet'
 import { TranscriptView } from './components/TranscriptView'
 import { BUTTONS, matchButton, tapButton } from './buttons'
-import { CallsSheet } from './components/CallsSheet'
+import { SessionList } from './components/SessionList'
 import { QuickBar } from './components/QuickBar'
 import { createJournal, listMeetings, type Meeting } from './meetings'
 import { connectionOf, minutesFromText, recall, toggleMe, WHOLE_CALL, type Seg } from './transcript'
@@ -19,9 +19,18 @@ const wordCount = (s: string) => (s.trim() ? s.trim().split(/\s+/).length : 0)
 const ENROLL_MS = 5000
 const LANG = 'en-US'
 const NO_SEG: Seg = { text: '' }
-// Reopening the page this soon picks the call back up. Safari reloads tabs on
-// its own, so a call must survive that without any taps.
+// Safari reloads tabs on its own, so a reload this soon returns to the session
+// that was on screen. Opening the site fresh shows the session list instead.
 const RESUME_MS = 30 * 60 * 1000
+const ON_SCREEN_KEY = 'meeting-copilot.on-screen'
+const onScreen = (id?: string | null) => {
+  try {
+    if (id === undefined) return sessionStorage.getItem(ON_SCREEN_KEY)
+    if (id) sessionStorage.setItem(ON_SCREEN_KEY, id)
+    else sessionStorage.removeItem(ON_SCREEN_KEY)
+  } catch {}
+  return null
+}
 
 export default function App() {
   const [settings, setSettings] = useState<Settings>(loadSettings)
@@ -33,19 +42,15 @@ export default function App() {
   const [enrolling, setEnrolling] = useState(false)
   const [exchanges, setExchanges] = useState<Exchange[]>([])
   const [text, setText] = useState('')
-  const [opening, setOpening] = useState(loadOpening)
   const [images, setImages] = useState<string[]>([])
   const [banner, setBanner] = useState<string | null>(null)
   const [showTranscript, setShowTranscript] = useState(false)
-  const [showCalls, setShowCalls] = useState(false)
 
   const settingsRef = useRef(settings)
   settingsRef.current = settings
   const finalsRef = useRef<Seg[]>([])
   const interimRef = useRef<Seg>(NO_SEG)
   const meRef = useRef<string[]>([]) // the user's speaker id on each connection
-  const openingRef = useRef(opening)
-  openingRef.current = opening
   const savedAnswers = useRef(0)
   const callRef = useRef({ id: uid(), startedAt: Date.now() })
   const enrollRef = useRef<Map<string, number> | null>(null) // word counts per speaker while learning your voice
@@ -79,7 +84,7 @@ export default function App() {
           .filter((x) => x.status === 'done' && x.answer)
           .map(({ id, kind, label, question, answer, model }) => ({ id, kind, label, question, answer, model }))
         if (!finalsRef.current.length && !answers.length) return null
-        return { ...callRef.current, updatedAt: Date.now(), segs: finalsRef.current, me: meRef.current, opening: openingRef.current, answers }
+        return { ...callRef.current, updatedAt: Date.now(), segs: finalsRef.current, me: meRef.current, answers }
       },
       () => setBanner("Couldn't save this call in the browser. Everything still works, but a reload would lose it."),
     ),
@@ -92,9 +97,8 @@ export default function App() {
     setFinals(finalsRef.current)
     meRef.current = m?.me ?? []
     setMeState(meRef.current)
-    openingRef.current = m ? (m.opening ?? '') : loadOpening()
-    setOpening(openingRef.current)
     const xs = (m?.answers ?? []).map((a): Exchange => ({ ...a, images: [], status: 'done' }))
+    if (!m) onScreen(null)
     savedAnswers.current = xs.length // opening a call isn't a change to it
     exchangesRef.current = xs
     setExchanges(xs)
@@ -104,15 +108,15 @@ export default function App() {
     if (wantListenRef.current) stopListening()
     await journal.flush()
     load(m)
-    setShowCalls(false)
   }
 
   useEffect(() => {
     listMeetings()
-      .then(([latest]) => {
+      .then((all) => {
         // Don't replace anything that already started while storage was opening.
         if (wantListenRef.current || finalsRef.current.length || exchangesRef.current.length) return
-        if (latest && Date.now() - latest.updatedAt < RESUME_MS) load(latest)
+        const last = all.find((m) => m.id === onScreen())
+        if (last && Date.now() - last.updatedAt < RESUME_MS) load(last)
       })
       .catch(() => {})
     const save = () => {
@@ -237,18 +241,15 @@ export default function App() {
     const minutes = chosen === WHOLE_CALL || named === WHOLE_CALL ? WHOLE_CALL : Math.max(chosen, named ?? 0)
     const imgs = images
     const id = uid()
-    const started = performance.now()
-    let first = true
     setExchanges((xs) => [{ id, kind: 'manual', label: button ? button.label + (extra ? ` · ${extra}` : '') : undefined, question: q, images: imgs, answer: '', status: 'thinking' }, ...xs])
     setText('')
     setImages([])
     const handle = ask(
       s,
-      { opening: openingRef.current, transcript: lookBack(minutes), text: q, images: imgs, history: history() },
+      { transcript: lookBack(minutes), text: q, images: imgs, history: history() },
       {
         onText: (snap) => {
-          patch(id, first ? { answer: snap, status: 'streaming', ttft: performance.now() - started } : { answer: snap })
-          first = false
+          patch(id, { answer: snap, status: 'streaming' })
         },
         onStatus: (st) => patch(id, { note: st ?? undefined }),
       },
@@ -337,12 +338,12 @@ export default function App() {
     </div>
   ) : null
 
-  const editOpening = (v: string) => {
-    openingRef.current = v
-    setOpening(v)
-    saveOpening(v)
-    journal.changed()
-  }
+  // An empty session is the opening screen: past sessions, and everything
+  // needed to start this one.
+  const home = !listening && !exchanges.length && !finals.length
+  useEffect(() => {
+    if (!home) onScreen(callRef.current.id)
+  }, [home, exchanges, finals])
 
   const canSend = !!text.trim() || images.length > 0
 
@@ -353,12 +354,11 @@ export default function App() {
           <span className="dot" />
           {listening ? 'Listening' : 'Listen'}
         </button>
-        <button className="icon" onClick={() => openCall(null)} aria-label="New session">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M12 5v14M5 12h14"/></svg>
-        </button>
-        <button className="icon" onClick={() => journal.flush().then(() => setShowCalls(true))} aria-label="Sessions">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
-        </button>
+        {!home && (
+          <button className="to-sessions" onClick={() => openCall(null)}>
+            ‹ Sessions
+          </button>
+        )}
         <button className="icon" onClick={() => setShowSettings(true)} aria-label="Keys">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         </button>
@@ -372,7 +372,6 @@ export default function App() {
         onToggle={() => setShowTranscript((v) => !v)}
         onPickMe={(spk) => setMe(toggleMe(meRef.current, spk))}
         hint={speakerHint}
-        placeholder={listening ? 'Listening… put the phone near your laptop speaker.' : 'Tap Listen when the call begins.'}
       />
 
       {banner && (
@@ -382,19 +381,10 @@ export default function App() {
       )}
 
       <main className="feed">
+        {home && <SessionList onOpen={openCall} />}
         {exchanges.map((x, i) => (
           <AnswerCard key={x.id} x={x} defaultOpen={i === 0} />
         ))}
-        {/* The start of the call, so it sits at the bottom once answers come in. */}
-        <label className="opening">
-          Opening prompt
-          <textarea
-            rows={exchanges.length ? 1 : 4}
-            value={opening}
-            placeholder="Paste it here. It applies to every answer in this session."
-            onChange={(e) => editOpening(e.target.value)}
-          />
-        </label>
       </main>
 
       <footer className="composer">
@@ -437,21 +427,6 @@ export default function App() {
           </button>
         </div>
       </footer>
-
-      {showCalls && (
-        <CallsSheet
-          currentId={callRef.current.id}
-          onOpen={openCall}
-          onNew={() => openCall(null)}
-          onDeleted={(id) => {
-            if (id !== callRef.current.id) return
-            if (wantListenRef.current) stopListening()
-            journal.discard()
-            load(null)
-          }}
-          onClose={() => setShowCalls(false)}
-        />
-      )}
 
       {showSettings && (
         <SettingsSheet

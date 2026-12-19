@@ -17,7 +17,7 @@ Answer format (if the user's message asks for its own structure, length or level
 - Then, only if it adds value, up to 5 short bullets: key points, numbers, trade-offs or talking points.
 - For coding or technical problems, give a complete, correct, minimal code block with a language tag, then 1 to 3 bullets on the approach and time/space complexity.
 - No preamble, no restating the transcript, no closing offers, no filler.
-- When the question is about the user personally (their experience, opinions, background), answer in first person as the user, using what their opening prompt says about them. Do not invent specific facts about them that it doesn't support; give a framework they can fill in instead.`
+- When the question is about the user personally (their experience, opinions, background), answer in first person as the user, using what they have told you about themselves. Do not invent specific facts about them; give a framework they can fill in instead.`
 
 export interface Turn {
   kind: 'auto' | 'manual'
@@ -27,8 +27,6 @@ export interface Turn {
 }
 
 export interface AskInput {
-  /** The user's opening prompt for this call; applies to every answer. */
-  opening: string
   transcript: Recall
   text?: string
   images?: string[]
@@ -44,10 +42,11 @@ function imageBlock(dataUrl: string): Anthropic.Beta.BetaImageBlockParam {
 function buildMessages(input: AskInput): Anthropic.Beta.BetaMessageParam[] {
   const msgs: Anthropic.Beta.BetaMessageParam[] = []
   // Earlier exchanges, so follow-ups like "shorter" or "now in Java" work.
+  // The first exchange always stays: it's often where the user sets the scene.
   // The newest screenshots always come along, however many answers ago they
   // were sent; older ones are dropped to keep requests small.
   const withImages = input.history.filter((t) => t.images.length).slice(-2)
-  const recent = input.history.filter((t, i) => i >= input.history.length - 8 || withImages.includes(t))
+  const recent = input.history.filter((t, i) => i === 0 || i >= input.history.length - 8 || withImages.includes(t))
   recent.forEach((t) => {
     const keepImages = withImages.includes(t)
     const content: Anthropic.Beta.BetaContentBlockParam[] = []
@@ -103,10 +102,7 @@ export function ask(settings: Settings, input: AskInput, cb: AskCallbacks): AskH
   const client = new Anthropic({ apiKey: settings.apiKey, dangerouslyAllowBrowser: true, maxRetries: 1 })
   const system =
     SYSTEM +
-    '\n\nYou can search the web and fetch pages. Use them only when the answer depends on current or specific facts you are unsure of (recent events, prices, a company or product, docs for a specific version). Most interview and technical questions need no search: answer them directly.' +
-    (input.opening.trim()
-      ? `\n\nThe user wrote this opening prompt for the call. Apply it to every answer:\n<opening_prompt>\n${input.opening.trim()}\n</opening_prompt>`
-      : '')
+    '\n\nYou can search the web and fetch pages. Use them only when the answer depends on current or specific facts you are unsure of (recent events, prices, a company or product, docs for a specific version). Most interview and technical questions need no search: answer them directly.'
   const messages = buildMessages(input)
 
   let current: { abort: () => void } | null = null

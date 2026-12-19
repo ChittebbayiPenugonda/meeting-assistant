@@ -29,25 +29,3 @@ export function saveSettings(s: Settings) {
     localStorage.setItem(KEY, JSON.stringify(s))
   } catch {}
 }
-
-const OPENING_KEY = 'meeting-copilot.opening.v1'
-
-/** The last opening prompt, offered again on the next session. */
-export function loadOpening(): string {
-  try {
-    // Before opening prompts, this was "About me and this call" in Settings.
-    const saved = localStorage.getItem(OPENING_KEY)
-    if (saved !== null) return saved
-    const context = JSON.parse(localStorage.getItem(KEY) || '{}').context ?? ''
-    if (context) saveOpening(context)
-    return context
-  } catch {
-    return ''
-  }
-}
-
-export function saveOpening(text: string) {
-  try {
-    localStorage.setItem(OPENING_KEY, text)
-  } catch {}
-}
