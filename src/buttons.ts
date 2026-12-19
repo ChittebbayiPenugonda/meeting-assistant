@@ -26,6 +26,11 @@ export const BUTTONS: QuickButton[] = [
     label: 'code',
     prompt: `Scan the screen and the last three minutes of conversation, plus any relevant chat history, to identify the coding problem or task. If the problem is ambiguous, make a reasonable assumption and proceed. Start with a short high-level explanation covering the approach and all key data structures involved. Then write the full code, divided into clearly labeled sections with comments explaining what each part does. When a variable holds a list, dict, or set, its inline comment must show example contents, like \`# {"a": 2} key: char, value: count\`. If the code is C++, add comments explaining any non-obvious C++ syntax and provide the Python equivalent for each unfamiliar construct. Close with exactly two labeled lines: time complexity and space complexity. Never refuse or ask for clarification, commit to the most reasonable interpretation and write the code.`,
   },
+  {
+    id: 'design',
+    label: 'design',
+    prompt: `Look at the last three minutes of the transcript, any screenshot and the chat history to identify the system design problem. Make reasonable assumptions and state them in one line. Start with a diagram of the high-level architecture, then walk through one request from start to finish. Then cover the data model, the main APIs, how it scales, what fails first, and the key tradeoffs, each in one or two short bullets. If a design is already being discussed, build on it instead of starting over, and redraw the diagram with what changed.`,
+  },
 ]
 
 /** The button whose prompt the text box starts with, and what was typed after it. */

@@ -1,7 +1,11 @@
-import { memo, useState } from 'react'
+import { createContext, memo, useContext, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import rehypeHighlight from 'rehype-highlight'
+import { Diagram } from './Diagram'
+
+// The text still being streamed, or null once the answer is complete.
+const Streaming = createContext<string | null>(null)
 
 function extractText(node: any): string {
   if (node == null) return ''
@@ -12,8 +16,14 @@ function extractText(node: any): string {
 
 function CodeBlock(props: any) {
   const [copied, setCopied] = useState(false)
+  const streaming = useContext(Streaming)
   const { node: _node, ...rest } = props
   const lang = /language-([\w+#-]+)/.exec(props.children?.props?.className ?? '')?.[1] ?? 'code'
+  if (lang === 'mermaid') {
+    const code = extractText(props.children).trimEnd()
+    // Its closing fence has arrived, so the code won't change any more.
+    return <Diagram code={code} ready={streaming === null || streaming.includes(`${code}\n\`\`\``)} />
+  }
   return (
     <div className="codeblock">
       <div className="code-head">
@@ -34,10 +44,12 @@ function CodeBlock(props: any) {
   )
 }
 
-export const Markdown = memo(function Markdown({ text }: { text: string }) {
+export const Markdown = memo(function Markdown({ text, live = false }: { text: string; live?: boolean }) {
   return (
+    <Streaming.Provider value={live ? text : null}>
     <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[[rehypeHighlight, { ignoreMissing: true }]]} components={{ pre: CodeBlock }}>
       {text}
     </ReactMarkdown>
+    </Streaming.Provider>
   )
 })

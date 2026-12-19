@@ -171,9 +171,9 @@ input, select, textarea { font: inherit; font-size: 16px; color: var(--text); }
 
 /* quick prompts */
 .to-sessions { color: var(--muted); font-size: 15px; padding: 8px 4px; }
-.quickbar { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; scrollbar-width: none; }
+.quickbar { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 8px; scrollbar-width: none; }
 .quickbar::-webkit-scrollbar { display: none; }
-.quickbar > * { flex-shrink: 0; height: 36px; border-radius: 18px; padding: 0 13px; font-size: 14px; }
+.quickbar > * { flex-shrink: 0; height: 36px; border-radius: 18px; padding: 0 11px; font-size: 14px; }
 .quick { background: var(--surface); border: 1px solid var(--border); }
 .quick.active { border-color: var(--accent); color: var(--accent); }
 .quick:active { border-color: var(--accent); }
@@ -189,3 +189,18 @@ input, select, textarea { font: inherit; font-size: 16px; color: var(--text); }
 /* Hidden like a password, without iPhone offering to invent and save one. */
 .secret { -webkit-text-security: disc; }
 .secret:placeholder-shown { -webkit-text-security: none; }
+
+/* diagrams */
+.diagram { display: block; width: calc(100% + 28px); margin: .7em -14px; padding: 10px; border-block: 1px solid var(--border); background: var(--bg); }
+.diagram svg { display: block; width: 100%; height: auto; max-height: 36dvh; margin: 0 auto; }
+.diagram.drawing { color: var(--muted); font-size: 14px; text-align: center; padding: 28px 10px; }
+.diagram-full {
+  position: fixed; inset: 0; z-index: 20; background: var(--bg); display: flex; flex-direction: column;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.diagram-bar { display: flex; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--border); }
+.diagram-bar button { min-width: 44px; height: 40px; border: 1px solid var(--border); border-radius: 10px; font-size: 20px; }
+.diagram-bar .done { margin-left: auto; border: 0; color: var(--accent); font-weight: 600; font-size: 17px; padding: 0 8px; }
+.diagram-area { flex: 1; overflow: auto; display: flex; touch-action: pan-x pan-y; }
+.diagram-canvas { flex-shrink: 0; margin: auto; }
+.diagram-canvas svg { display: block; width: 100%; height: 100%; max-width: none !important; }

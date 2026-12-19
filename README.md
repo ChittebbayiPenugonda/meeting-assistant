@@ -15,6 +15,7 @@ It's powered by Claude. It runs entirely in Safari on your phone, and there's no
 - **Looks things up.** When a question needs current or specific facts, Claude can search the web or read a link you paste.
 - **Handles screenshots.** Copy a screenshot of an error, a dashboard or an email, tap the clipboard button, and ask about it. If your Mac and iPhone share an Apple account, a screenshot copied on the Mac (⌃⇧⌘4) can be pasted on the phone.
 - **Takes typed questions.** Type anything, ask follow-ups like "shorter" or "more detail on the second point", or tap **Answer** to answer the customer's latest question right away.
+- **Draws diagrams.** System designs, request flows and data models come back as pictures. Tap one to open it full screen and zoom, and ask for changes like "add a queue".
 - **Shows technical answers properly.** Configuration snippets, API examples and code come back formatted, with a copy button.
 
 ## Getting started

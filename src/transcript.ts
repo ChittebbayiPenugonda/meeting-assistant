@@ -52,7 +52,7 @@ const LINE_GAP_MS = 20_000
 const FALLBACK_SEGS = 12
 
 export const spanLabel = (minutes: number) =>
-  minutes === WHOLE_CALL ? 'Whole call' : minutes === 60 ? 'Last hour' : `Last ${minutes} min`
+  minutes === WHOLE_CALL ? 'All' : minutes === 60 ? '1 hour' : `${minutes} min`
 
 const NUMBERS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, fifteen: 15, twenty: 20, thirty: 30 }
 

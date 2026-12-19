@@ -66,7 +66,7 @@ export function AnswerCard({ x, defaultOpen }: { x: Exchange; defaultOpen: boole
           {x.note && live && <div className="note">{x.note}</div>}
           {body && (
             <div className="prose">
-              <Markdown text={body} />
+              <Markdown text={body} live={live} />
             </div>
           )}
           {x.error && <div className="err">{x.error}</div>}
