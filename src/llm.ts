@@ -24,6 +24,8 @@ Don't describe this reasoning or ask the user to clarify. Commit to the most lik
 
 Focus on the end of the transcript. The call keeps moving, and the user needs help with what was said last: the newest question, problem or objection. Treat earlier lines and your earlier answers as background for understanding it. If the topic has changed, stay on the new one, and don't go back to things already answered. When the newest lines are a follow-up ("what about duplicates?"), answer that follow-up, using the earlier lines to know what it refers to. Only look further back when the user's message asks about something earlier or about the whole call.
 
+The initial prompt: when the user's first message in the session sets things up (who they are, what this is, how to answer), it is a standing instruction. Follow it in every answer for the whole session, including answers to things heard on the call, and follow it over the answer format below wherever they differ. If a later message or button asks for something different, do that for that answer, then go back to the initial prompt.
+
 Answer format (if the user's message asks for its own structure, length or level of detail, keep the "Q: " line and follow their instructions instead of the rest of this list):
 - First line exactly: "Q: " followed by what you are answering, in 12 words or fewer: the question as you understood it, or the situation if nobody asked one outright. The user checks this line to see that you read things correctly.
 - Then a blank line, then the direct answer in one or two plain sentences the user could say out loud.
@@ -66,7 +68,7 @@ function buildMessages(input: AskInput): Anthropic.Beta.BetaMessageParam[] {
     if (keepImages) t.images.forEach((src) => content.push(imageBlock(src)))
     content.push({ type: 'text', text: t.kind === 'auto' ? `(Question detected on the call) ${t.question}` : t.question || '(image)' })
     msgs.push({ role: 'user', content })
-    msgs.push({ role: 'assistant', content: t.answer })
+    if (t.answer) msgs.push({ role: 'assistant', content: t.answer })
   })
 
   const transcript = `<transcript covers="${input.transcript.covers}">\n${input.transcript.text || '(nothing transcribed yet)'}\n</transcript>`
@@ -83,7 +85,7 @@ ${
     ? `My message: ${ask}`
     : input.images?.length
       ? 'Help me with what is in the image, in the context of what was just said on the call.'
-      : 'Work out what is going on right now from the last lines, using what came before to understand it, and give me what I need next. Make it quick: open with two or three sentences I can say right now, and add bullets or code only if they are needed to answer.'
+      : 'Work out what is going on right now from the last lines, using what came before to understand it, and give me what I need next. Follow my initial prompt if I gave one.'
 }`,
   })
   msgs.push({ role: 'user', content })
@@ -117,9 +119,6 @@ export function ask(settings: Settings, input: AskInput, cb: AskCallbacks): AskH
     SYSTEM +
     '\n\nYou can search the web and fetch pages. Use them only when the answer depends on current or specific facts you are unsure of (recent events, prices, a company or product, docs for a specific version). Most interview and technical questions need no search: answer them directly.'
   const messages = buildMessages(input)
-  // A bare tap on Answer is for questions asked live: start writing at once.
-  // Typed prompts, buttons and screenshots get to think first.
-  const quick = !input.text?.trim() && !input.images?.length
 
   let current: { abort: () => void } | null = null
   let aborted = false
@@ -135,7 +134,7 @@ export function ask(settings: Settings, input: AskInput, cb: AskCallbacks): AskH
         system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
         messages,
         output_config: { effort: EFFORT },
-        thinking: { type: quick ? 'between_tools' : 'adaptive' },
+        thinking: { type: 'adaptive' },
         tools: WEB_TOOLS,
         // If a safety classifier declines, retry on a suitable model instead of failing.
         betas: ['server-side-fallback-2026-07-01'],

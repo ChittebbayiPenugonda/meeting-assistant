@@ -70,10 +70,10 @@ export default function App() {
 
   const history = (): Turn[] =>
     exchangesRef.current
-      .filter((x) => x.status === 'done' && x.answer)
-      .slice()
+      // The initial prompt (the oldest) counts even before its own reply is in.
+      .filter((x, i, all) => (x.status === 'done' && x.answer) || (i === all.length - 1 && x.question))
       .reverse() // state is newest-first
-      .map((x) => ({ kind: x.kind, question: x.question, images: x.images, answer: x.answer }))
+      .map((x) => ({ kind: x.kind, question: x.question, images: x.images, answer: x.status === 'done' ? x.answer : '' }))
 
   // ---------- the saved call ----------
 
