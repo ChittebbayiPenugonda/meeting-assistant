@@ -8,7 +8,6 @@ export function TranscriptView({
   expanded,
   onToggle,
   onPickMe,
-  status,
   placeholder,
   hint,
 }: {
@@ -18,7 +17,6 @@ export function TranscriptView({
   expanded: boolean
   onToggle: () => void
   onPickMe: (spk: string) => void
-  status: string | false
   placeholder: string
   hint?: React.ReactNode
 }) {
@@ -40,7 +38,6 @@ export function TranscriptView({
 
   return (
     <div className="transcript" onClick={onToggle}>
-      {status && <span className="checking">{status}</span>}
       {hint}
       <div
         ref={lines}

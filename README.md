@@ -1,14 +1,14 @@
 # Meeting Copilot
 
-A live assistant for customer calls. Keep your iPhone next to your laptop during a sales, support or customer-success call. It listens, notices when the customer asks something, and puts a short, clear answer on your screen within a second or two, so you can respond confidently without putting anyone on hold.
+A live assistant for customer calls. Keep your iPhone next to your laptop during a sales, support or customer-success call. It listens, and when the customer asks something, one tap puts a short, clear answer on your screen, so you can respond confidently without putting anyone on hold.
 
 It's powered by Claude. It runs entirely in Safari on your phone, and there's nothing to install on your laptop and no server to run.
 
 ## What it does
 
-- **Answers customer questions as they come up.** Pricing, product capabilities, integrations, troubleshooting steps, policy details: each answer opens with a one-line restatement of the question, then a sentence you can say out loud, then a few supporting points.
+- **Answers customer questions with one tap.** Pricing, product capabilities, integrations, troubleshooting steps, policy details: each answer opens with a one-line restatement of the question, then a sentence you can say out loud, then a few supporting points.
 - **Knows your business.** Paste product notes, pricing, FAQs, talk tracks or account details into the opening prompt, and answers draw on them.
-- **Tells you and the customer apart.** With Deepgram speech recognition, the transcript shows **Me** and **Them**, and only the customer's questions trigger answers.
+- **Tells you and the customer apart.** With Deepgram speech recognition, the transcript shows **Me** and **Them**, so Claude knows who said what.
 - **Remembers the call.** The transcript is saved with times as the call goes, so a reload or closed tab doesn't lose it. Questions read the last 3 minutes by default; pick anything from 1 minute to the whole call next to the quick buttons, or just say it ("what did they want in the last 20 minutes?"). Each call is a session: **+** starts a new one, and the clock icon lists past ones to reopen, ask about or delete.
 - **Opening prompt.** Write what the call is and how you want answers at the start. It applies to every answer on that call, is saved with it, and is offered again on the next one.
 - **Quick buttons.** Saved prompts above the text box. A tap fills the box without sending, so you can attach a screenshot or add a note first; tap again to take it back out. They're defined in `src/buttons.ts`.
@@ -36,29 +36,27 @@ With Deepgram, tell the app which voice is yours once per session. Either tap **
 
 ### Defaults
 
-There's nothing to tune. Answers use Claude Sonnet 5.5 at medium effort with web search on ($10 per 1,000 searches; an org admin may need to allow it in the Anthropic Console). Questions you send may think first; automatic answers don't, so they start right away. **Auto** at the top turns automatic answers on or off.
+There's nothing to tune. Answers use Claude Sonnet 5.5 at medium effort with web search on ($10 per 1,000 searches; an org admin may need to allow it in the Anthropic Console).
 
 ## How it works
 
 ```
-laptop speaker ──► iPhone mic ──► speech-to-text ──► transcript (Me / Them)
-                                   (Safari or Deepgram)          │
-                                                                 ▼
-                              each new phrase from the customer ──► Claude: "anything to answer?"
-                                                                 │
-                                          nothing ◄──────────────┤ (ignored)
-                                                                 ▼
-                                                   answer streams onto the screen
+laptop speaker ──► iPhone mic ──► speech-to-text ──► transcript, saved on your phone
+                                   (Safari or Deepgram)     │
+                                                            ▼  only when you tap Answer or Send
+                                    the last 3 minutes + your message + screenshots
+                                                            │
+                                                            ▼
+                                          Claude ──► answer on screen
 ```
 
-- Each phrase from the customer is sent to Claude as soon as it's transcribed, together with the last 3 minutes of the conversation and the questions already answered.
-- If there's nothing to answer, the request stops after a few words and nothing appears. Otherwise the answer streams in, with the newest on top.
-- Requests are never cancelled midway. A question split across two phrases is checked again as a whole.
+- Nothing goes to Claude until you tap **Answer** or **Send**. Listening only builds the transcript.
+- Each request carries the stretch of transcript you picked, recent questions and answers, and your latest screenshots.
 - The app is a static site. Your phone talks directly to Anthropic (and to Deepgram, if you use it) with your own keys.
 
 ### Cost
 
-Every new phrase from the customer is one small Claude request. On Sonnet 5.5, a busy one-hour call typically comes to around $1–3. To pay only for questions you choose, turn **Auto** off.
+You pay Anthropic only for the answers you ask for. Deepgram, if you use it, bills for the time spent listening.
 
 ## Practice Pad
 

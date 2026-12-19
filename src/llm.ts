@@ -2,8 +2,6 @@ import Anthropic from '@anthropic-ai/sdk'
 import type { Settings } from './settings'
 import type { Recall } from './transcript'
 
-export const NO_QUESTION = 'NO_QUESTION'
-
 const MODEL = 'claude-sonnet-5-5'
 const EFFORT = 'medium'
 
@@ -29,10 +27,8 @@ export interface Turn {
 export interface AskInput {
   /** The user's opening prompt for this call; applies to every answer. */
   opening: string
-  mode: 'auto' | 'manual'
   transcript: Recall
-  newSpeech?: string // auto mode
-  text?: string // manual mode
+  text?: string
   images?: string[]
   history: Turn[]
 }
@@ -48,7 +44,7 @@ function buildMessages(input: AskInput): Anthropic.Beta.BetaMessageParam[] {
   // Earlier exchanges, so follow-ups like "shorter" or "now in Java" work.
   // The newest screenshots always come along, however many answers ago they
   // were sent; older ones are dropped to keep requests small.
-  const withImages = input.history.filter((t) => t.images.length).slice(input.mode === 'auto' ? -1 : -2)
+  const withImages = input.history.filter((t) => t.images.length).slice(-2)
   const recent = input.history.filter((t, i) => i >= input.history.length - 8 || withImages.includes(t))
   recent.forEach((t) => {
     const keepImages = withImages.includes(t)
@@ -60,31 +56,13 @@ function buildMessages(input: AskInput): Anthropic.Beta.BetaMessageParam[] {
   })
 
   const transcript = `<transcript covers="${input.transcript.covers}">\n${input.transcript.text || '(nothing transcribed yet)'}\n</transcript>`
-  const answered = input.history
-    .filter((t) => t.kind === 'auto')
-    .slice(-10)
-    .map((t) => `- ${t.question}`)
-    .join('\n')
-
   const content: Anthropic.Beta.BetaContentBlockParam[] = []
   ;(input.images ?? []).forEach((src) => content.push(imageBlock(src)))
 
-  if (input.mode === 'auto') {
-    content.push({
-      type: 'text',
-      text: `${transcript}
-
-<new_speech>\n${input.newSpeech}\n</new_speech>
-
-<already_answered>\n${answered || '(none)'}\n</already_answered>
-
-Does the new speech contain a question, problem or request the user should respond to now (including a coding or technical problem being described), that is not already answered above? Small talk, the user's own speech, and statements with nothing to answer don't count. If the question is clearly cut off mid-sentence, treat it as nothing to answer yet: you will get the rest moments later. If there is nothing to answer, reply with exactly ${NO_QUESTION} and nothing else. Otherwise answer it.`,
-    })
-  } else {
-    const ask = input.text?.trim()
-    content.push({
-      type: 'text',
-      text: `${transcript}
+  const ask = input.text?.trim()
+  content.push({
+    type: 'text',
+    text: `${transcript}
 
 ${
   ask
@@ -93,8 +71,7 @@ ${
       ? 'Help me with what is in the image, in the context of the call.'
       : 'Answer the most recent question or problem raised in the conversation.'
 }`,
-    })
-  }
+  })
   msgs.push({ role: 'user', content })
   return msgs
 }
@@ -128,9 +105,6 @@ export function ask(settings: Settings, input: AskInput, cb: AskCallbacks): AskH
     (input.opening.trim()
       ? `\n\nThe user wrote this opening prompt for the call. Apply it to every answer:\n<opening_prompt>\n${input.opening.trim()}\n</opening_prompt>`
       : '')
-  // Thinking makes your own questions (code especially) more accurate. Automatic
-  // answers skip it: it would hold back the first word of every one.
-  const thinking: Anthropic.Beta.BetaThinkingConfigParam = { type: input.mode === 'auto' ? 'between_tools' : 'adaptive' }
   const messages = buildMessages(input)
 
   let current: { abort: () => void } | null = null
@@ -147,7 +121,7 @@ export function ask(settings: Settings, input: AskInput, cb: AskCallbacks): AskH
         system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
         messages,
         output_config: { effort: EFFORT },
-        thinking,
+        thinking: { type: 'adaptive' },
         tools: WEB_TOOLS,
         // If a safety classifier declines, retry on a suitable model instead of failing.
         betas: ['server-side-fallback-2026-07-01'],

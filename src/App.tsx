@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { ask, describeError, NO_QUESTION, splitAnswer, type AskHandle, type Turn } from './llm'
+import { useEffect, useRef, useState } from 'react'
+import { ask, describeError, splitAnswer, type Turn } from './llm'
 import { loadOpening, loadSettings, saveOpening, saveSettings, type Settings } from './settings'
 import { createWebSpeech, webSpeechSupported } from './speech/webSpeech'
 import { createDeepgram } from './speech/deepgram'
@@ -12,7 +12,7 @@ import { BUTTONS, matchButton, tapButton } from './buttons'
 import { CallsSheet } from './components/CallsSheet'
 import { QuickBar } from './components/QuickBar'
 import { createJournal, listMeetings, type Meeting } from './meetings'
-import { AUTO_MINUTES, connectionOf, minutesFromText, recall, toggleMe, WHOLE_CALL, type Seg } from './transcript'
+import { connectionOf, minutesFromText, recall, toggleMe, WHOLE_CALL, type Seg } from './transcript'
 
 const uid = () => Math.random().toString(36).slice(2, 10)
 const wordCount = (s: string) => (s.trim() ? s.trim().split(/\s+/).length : 0)
@@ -31,7 +31,6 @@ export default function App() {
   const [interim, setInterim] = useState<Seg>(NO_SEG)
   const [me, setMeState] = useState<string[]>([])
   const [enrolling, setEnrolling] = useState(false)
-  const [checking, setChecking] = useState<false | string>(false)
   const [exchanges, setExchanges] = useState<Exchange[]>([])
   const [text, setText] = useState('')
   const [opening, setOpening] = useState(loadOpening)
@@ -54,10 +53,6 @@ export default function App() {
   exchangesRef.current = exchanges
   const engineRef = useRef<SpeechEngine | null>(null)
   const wantListenRef = useRef(false)
-  const pauseTimer = useRef<number | undefined>(undefined)
-  const consumedRef = useRef(0) // number of final segments already checked for questions
-  const autoRef = useRef<{ handle: AskHandle; decided: boolean; noQuestion: boolean; startIdx: number } | null>(null)
-  const autoPending = useRef(false)
   const wakeLock = useRef<any>(null)
   const fileInput = useRef<HTMLInputElement>(null)
 
@@ -93,14 +88,8 @@ export default function App() {
 
   // Show a saved call, or an empty one.
   const load = (m: Meeting | null) => {
-    autoRef.current?.handle.abort()
-    autoRef.current = null
-    autoPending.current = false
-    window.clearTimeout(pauseTimer.current)
-    setChecking(false)
     callRef.current = m ? { id: m.id, startedAt: m.startedAt } : { id: uid(), startedAt: Date.now() }
     finalsRef.current = m?.segs ?? []
-    consumedRef.current = finalsRef.current.length // never auto-answer old speech
     setFinals(finalsRef.current)
     meRef.current = m?.me ?? []
     setMeState(meRef.current)
@@ -158,125 +147,6 @@ export default function App() {
     setMeState(next)
     journal.changed()
   }
-  const isMe = (spk?: string) => !!spk && meRef.current.includes(spk)
-
-  // Speech from the other side only. Your own lines never trigger an answer.
-  const othersText = (segs: Seg[]) =>
-    segs
-      .filter((x) => x.text && !isMe(x.spk))
-      .map((x) => x.text)
-      .join(' ')
-
-  // ---------- automatic question detection ----------
-
-  const runAutoCheck = useCallback(() => {
-    const s = settingsRef.current
-    if (!s.autoAnswer || !s.apiKey) {
-      consumedRef.current = finalsRef.current.length
-      return
-    }
-    if (autoRef.current) {
-      // Never cancel a check in flight (that only makes answers later).
-      // Re-check the newer speech as soon as it finishes.
-      autoPending.current = true
-      return
-    }
-    const startIdx = consumedRef.current
-    const newSpeech = othersText([...finalsRef.current.slice(startIdx), interimRef.current])
-    if (wordCount(newSpeech) < 3) {
-      // Nothing (or only you) new; skip without spending a request.
-      if (!othersText(finalsRef.current.slice(startIdx))) consumedRef.current = finalsRef.current.length
-      return
-    }
-    consumedRef.current = finalsRef.current.length
-
-    const id = uid()
-    const started = performance.now()
-    let created = false
-    setChecking('checking for a question…')
-    const handle = ask(
-      s,
-      { mode: 'auto', opening: openingRef.current, transcript: lookBack(AUTO_MINUTES), newSpeech, history: history() },
-      {
-        onText: (snap) => {
-          const entry = autoRef.current
-          if (!entry || entry.handle !== handle) return
-          const t = snap.trimStart()
-          if (!entry.decided) {
-            if (NO_QUESTION.startsWith(t) || t.startsWith(NO_QUESTION)) {
-              if (t.startsWith(NO_QUESTION)) {
-                entry.noQuestion = true
-                handle.abort()
-              }
-              return
-            }
-            entry.decided = true
-            setChecking(false)
-          }
-          if (created) patch(id, { note: undefined })
-          if (!created) {
-            created = true
-            setExchanges((xs) => [
-              { id, kind: 'auto', question: '', images: [], answer: snap, status: 'streaming', ttft: performance.now() - started },
-              ...xs,
-            ])
-          } else {
-            patch(id, { answer: snap })
-          }
-        },
-        onStatus: (st) => {
-          if (created) patch(id, { note: st ?? undefined })
-          else if (st) setChecking(st)
-        },
-      },
-    )
-    autoRef.current = { handle, decided: false, noQuestion: false, startIdx }
-
-    handle.done
-      .then(({ text, model }) => {
-        if (created) {
-          const { q } = splitAnswer(text)
-          patch(id, { answer: text, question: q ?? newSpeech.slice(-160), status: 'done', model, note: undefined })
-        }
-      })
-      .catch((err) => {
-        if ((err as any)?.name === 'APIUserAbortError' || /abort/i.test(String(err))) {
-          if (created) patch(id, { status: 'done' })
-          return
-        }
-        if (created) patch(id, { status: 'error', error: describeError(err) })
-        else setBanner(describeError(err))
-      })
-      .finally(() => {
-        const entry = autoRef.current
-        if (entry?.handle === handle) {
-          autoRef.current = null
-          setChecking(false)
-          if (autoPending.current) {
-            autoPending.current = false
-            // The speech it rejected may have been the first half of a question:
-            // check it again together with what came after (within reason).
-            if (entry.noQuestion && finalsRef.current.length - entry.startIdx <= 8) {
-              consumedRef.current = Math.min(consumedRef.current, entry.startIdx)
-            }
-            runAutoCheck()
-          }
-        }
-      })
-  }, [])
-
-  // Committed speech is checked the instant it arrives. Interim text (which
-  // Safari sometimes holds back from committing) is checked once it stops
-  // changing between words, so we don't fire a request on every syllable.
-  const INTERIM_SETTLE_MS = 300
-  const onSpeechActivity = useCallback(
-    (committed: boolean) => {
-      window.clearTimeout(pauseTimer.current)
-      if (committed) runAutoCheck()
-      else pauseTimer.current = window.setTimeout(runAutoCheck, INTERIM_SETTLE_MS)
-    },
-    [runAutoCheck],
-  )
 
   // ---------- listening ----------
 
@@ -305,15 +175,12 @@ export default function App() {
         const seg = t ? { text: t, spk } : NO_SEG
         interimRef.current = seg
         setInterim(seg)
-        // Don't schedule checks while you're the one talking.
-        if (t && !isMe(spk)) onSpeechActivity(false)
       },
       onFinal: (t: string, spk?: string) => {
         countForEnroll(t, spk)
         finalsRef.current = [...finalsRef.current, { text: t, spk, t: Date.now() }]
         setFinals(finalsRef.current)
         journal.changed()
-        if (!isMe(spk)) onSpeechActivity(true)
       },
       onError: (m: string) => setBanner(m),
       onState: (on: boolean) => {
@@ -376,11 +243,9 @@ export default function App() {
     setExchanges((xs) => [{ id, kind: 'manual', label: button ? button.label + (extra ? ` · ${extra}` : '') : undefined, question: q, images: imgs, answer: '', status: 'thinking' }, ...xs])
     setText('')
     setImages([])
-    // Typing or "Answer now" covers the speech so far.
-    consumedRef.current = finalsRef.current.length
     const handle = ask(
       s,
-      { mode: 'manual', opening: openingRef.current, transcript: lookBack(minutes), text: q, images: imgs, history: history() },
+      { opening: openingRef.current, transcript: lookBack(minutes), text: q, images: imgs, history: history() },
       {
         onText: (snap) => {
           patch(id, first ? { answer: snap, status: 'streaming', ttft: performance.now() - started } : { answer: snap })
@@ -467,13 +332,6 @@ export default function App() {
           <span className="dot" />
           {listening ? 'Listening' : 'Listen'}
         </button>
-        <button
-          className={`chip ${settings.autoAnswer ? 'active' : ''}`}
-          onClick={() => updateSettings({ ...settings, autoAnswer: !settings.autoAnswer })}
-          title="Automatically answer questions heard on the call"
-        >
-          Auto {settings.autoAnswer ? 'on' : 'off'}
-        </button>
         <button className="icon" onClick={() => openCall(null)} aria-label="New session">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M12 5v14M5 12h14"/></svg>
         </button>
@@ -492,7 +350,6 @@ export default function App() {
         expanded={showTranscript}
         onToggle={() => setShowTranscript((v) => !v)}
         onPickMe={(spk) => setMe(toggleMe(meRef.current, spk))}
-        status={checking}
         hint={speakerHint}
         placeholder={listening ? 'Listening… put the phone near your laptop speaker.' : 'Tap Listen when the call begins.'}
       />

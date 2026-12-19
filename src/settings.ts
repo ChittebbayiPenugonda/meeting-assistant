@@ -2,7 +2,6 @@ export interface Settings {
   apiKey: string
   /** Optional. With a key, Deepgram does the listening; without, Safari does. */
   deepgramKey: string
-  autoAnswer: boolean
   /** How many minutes of the call your questions read; 0 is the whole call. */
   lookBack: number
 }
@@ -10,7 +9,6 @@ export interface Settings {
 export const DEFAULTS: Settings = {
   apiKey: '',
   deepgramKey: '',
-  autoAnswer: true,
   lookBack: 3,
 }
 
@@ -20,8 +18,8 @@ const KEY = 'meeting-copilot.settings.v1'
 // anywhere except Anthropic (and Deepgram, if you add a key).
 export function loadSettings(): Settings {
   try {
-    const { apiKey, deepgramKey, autoAnswer, lookBack } = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') }
-    return { apiKey, deepgramKey, autoAnswer, lookBack }
+    const { apiKey, deepgramKey, lookBack } = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') }
+    return { apiKey, deepgramKey, lookBack }
   } catch {}
   return { ...DEFAULTS }
 }

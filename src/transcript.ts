@@ -45,8 +45,6 @@ export function toggleMe(me: string[], spk: string): string[] {
 // ---------- looking back ----------
 
 export const WHOLE_CALL = 0
-/** Look-back for automatic answers, which fire on every phrase. */
-export const AUTO_MINUTES = 3
 // About 30k tokens: over two hours of talking. Past this the oldest lines are
 // left out, and the model is told so.
 const MAX_CHARS = 120_000
