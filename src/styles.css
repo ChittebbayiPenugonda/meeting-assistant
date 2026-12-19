@@ -187,6 +187,7 @@ input, select, textarea { font: inherit; font-size: 16px; color: var(--text); }
 .quickbar::-webkit-scrollbar { display: none; }
 .quickbar > * { flex-shrink: 0; height: 36px; border-radius: 18px; padding: 0 13px; font-size: 14px; }
 .quick { background: var(--surface); border: 1px solid var(--border); }
+.quick.active { border-color: var(--accent); color: var(--accent); }
 .quick:active { border-color: var(--accent); }
 .quickbar .span { font-size: 14px; background: none; border: 1px solid transparent; color: var(--muted); padding: 0 2px; }
 
@@ -209,3 +210,11 @@ input, select, textarea { font: inherit; font-size: 16px; color: var(--text); }
 .saved-open em { font-style: normal; color: var(--accent); }
 .saved-open span { display: block; color: var(--muted); font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .saved-del { width: 44px; color: var(--muted); }
+
+/* opening prompt */
+.opening { display: block; font-size: 13px; font-weight: 600; color: var(--muted); padding: 4px 0 8px; }
+.opening textarea {
+  display: block; width: 100%; margin-top: 6px; padding: 10px 12px; font-weight: 400; resize: none;
+  field-sizing: content; max-height: 40dvh; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); outline: none;
+}
+.opening textarea:focus { border-color: var(--muted); }

@@ -45,6 +45,7 @@ test('look-back named in the question', () => {
   assert.equal(minutesFromText('what happened in the last hour'), 60)
   assert.equal(minutesFromText('last few minutes please'), 5)
   assert.equal(minutesFromText('last 30 seconds'), 1)
+  assert.equal(minutesFromText('Look at the last three minutes of the transcript'), 3)
   assert.equal(minutesFromText('summarize the whole meeting'), WHOLE_CALL)
   assert.equal(minutesFromText('what was the last question?'), null)
   assert.equal(minutesFromText('find the last element'), null)

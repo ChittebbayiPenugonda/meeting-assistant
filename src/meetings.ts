@@ -18,6 +18,7 @@ export interface Meeting {
   updatedAt: number
   segs: Seg[]
   me: string[]
+  opening?: string // the opening prompt
   answers: SavedAnswer[] // newest first, like the screen
 }
 

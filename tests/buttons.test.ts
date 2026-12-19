@@ -1,0 +1,19 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { DEFAULT_BUTTONS as B, matchButton, tapButton } from '../src/buttons.ts'
+
+const [debug, , , code] = B
+
+test('tapping fills, swaps and clears, keeping what you typed', () => {
+  assert.equal(tapButton('', code, B), code.prompt)
+  assert.equal(tapButton('in Java', code, B), `${code.prompt}\n\nin Java`)
+  assert.equal(tapButton(`${code.prompt}\n\nin Java`, debug, B), `${debug.prompt}\n\nin Java`)
+  assert.equal(tapButton(`${code.prompt}\n\nin Java`, code, B), 'in Java')
+})
+
+test('the sent text is traced back to its button', () => {
+  const m = matchButton(`${code.prompt} use C++`, B)
+  assert.equal(m.button?.id, 'code')
+  assert.equal(m.extra, 'use C++')
+  assert.equal(matchButton('hello', B).button, null)
+})

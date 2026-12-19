@@ -8,7 +8,7 @@ const SYSTEM = `You are a real-time meeting copilot. The user is on a live call 
 
 The transcript comes from a phone microphone sitting next to the user's laptop, and it has speech-recognition errors. Infer the intended words, especially technical terms that were misheard. Lines may be labeled by automatic speaker detection: "Me:" is the user, "Them:" is the other side, and "Speaker N:" means the user hasn't said which voice is theirs yet. Labels are occasionally wrong. Without labels, the transcript mixes everyone. Each line starts with the time it was said, and the transcript's "covers" note says which stretch of the call you were given. If the user asks about something that isn't in that stretch, say it isn't in the part you can see and suggest choosing a longer look-back; never guess what was said.
 
-Answer format:
+Answer format (if the user's message asks for its own structure, length or level of detail, keep the "Q: " line and follow their instructions instead of the rest of this list):
 - First line exactly: "Q: " followed by the question restated in 12 words or fewer.
 - Then a blank line, then the direct answer in one or two plain sentences the user could say out loud.
 - Then, only if it adds value, up to 5 short bullets: key points, numbers, trade-offs or talking points.
@@ -24,6 +24,8 @@ export interface Turn {
 }
 
 export interface AskInput {
+  /** The user's opening prompt for this call; applies to every answer. */
+  opening: string
   mode: 'auto' | 'manual'
   transcript: Recall
   newSpeech?: string // auto mode
@@ -41,10 +43,12 @@ function imageBlock(dataUrl: string): Anthropic.Beta.BetaImageBlockParam {
 function buildMessages(input: AskInput): Anthropic.Beta.BetaMessageParam[] {
   const msgs: Anthropic.Beta.BetaMessageParam[] = []
   // Earlier exchanges, so follow-ups like "shorter" or "now in Java" work.
-  // Images are only kept for the last few to keep requests small.
-  const recent = input.history.slice(-8)
-  recent.forEach((t, i) => {
-    const keepImages = i >= recent.length - 3
+  // The newest screenshots always come along, however many answers ago they
+  // were sent; older ones are dropped to keep requests small.
+  const withImages = input.history.filter((t) => t.images.length).slice(input.mode === 'auto' ? -1 : -2)
+  const recent = input.history.filter((t, i) => i >= input.history.length - 8 || withImages.includes(t))
+  recent.forEach((t) => {
+    const keepImages = withImages.includes(t)
     const content: Anthropic.Beta.BetaContentBlockParam[] = []
     if (keepImages) t.images.forEach((src) => content.push(imageBlock(src)))
     content.push({ type: 'text', text: t.kind === 'auto' ? `(Question detected on the call) ${t.question}` : t.question || '(image)' })
@@ -129,6 +133,9 @@ export function ask(settings: Settings, input: AskInput, cb: AskCallbacks): AskH
     SYSTEM +
     (settings.webSearch
       ? '\n\nYou can search the web and fetch pages. Use them only when the answer depends on current or specific facts you are unsure of (recent events, prices, a company or product, docs for a specific version). Most interview and technical questions need no search: answer them directly.'
+      : '') +
+    (input.opening.trim()
+      ? `\n\nThe user wrote this opening prompt for the call. Apply it to every answer:\n<opening_prompt>\n${input.opening.trim()}\n</opening_prompt>`
       : '') +
     (settings.context.trim() ? `\n\n<user_background>\n${settings.context.trim()}\n</user_background>` : '')
   const isHaiku = settings.model === 'claude-haiku-5-5'

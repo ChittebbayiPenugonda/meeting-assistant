@@ -56,12 +56,14 @@ const FALLBACK_SEGS = 12
 export const spanLabel = (minutes: number) =>
   minutes === WHOLE_CALL ? 'Whole call' : minutes === 60 ? 'Last hour' : `Last ${minutes} min`
 
+const NUMBERS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, fifteen: 15, twenty: 20, thirty: 30 }
+
 /**
  * A look-back named in the question itself ("what did they say in the last 10
  * minutes", "summarize the whole call"), or null if it doesn't name one.
  */
 export function minutesFromText(text: string): number | null {
-  const s = text.toLowerCase()
+  const s = text.toLowerCase().replace(/\b[a-z]+\b/g, (w) => (Object.hasOwn(NUMBERS, w) ? String(NUMBERS[w]) : w))
   if (/\b(whole|entire|full)\s+(call|meeting|conversation|transcript|interview)\b/.test(s)) return WHOLE_CALL
   const m = /\b(?:last|past|previous)\s+(?:(\d+(?:\.\d+)?)\s*|(an?|half an?|couple(?: of)?|few)\s+)?(seconds?|secs?|minutes?|mins?|hours?|hrs?)\b/.exec(s)
   if (!m) return null

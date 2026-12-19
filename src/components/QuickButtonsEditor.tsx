@@ -1,4 +1,4 @@
-import { DEFAULT_BUTTONS, type QuickButton } from '../settings'
+import { DEFAULT_BUTTONS, type QuickButton } from '../buttons'
 import { spanLabel } from '../transcript'
 import { SPANS } from './QuickBar'
 
@@ -14,7 +14,7 @@ export function QuickButtonsEditor({ buttons, onChange }: { buttons: QuickButton
   }
   return (
     <>
-      <small className="hint-top">One tap sends the prompt, along with the stretch of transcript the button reads.</small>
+      <small className="hint-top">A tap puts the prompt in the text box, so you can add to it or attach a screenshot before you send.</small>
       {buttons.map((b, i) => (
         <div className="qb" key={b.id}>
           <div className="qb-row">

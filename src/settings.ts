@@ -1,21 +1,8 @@
+import { DEFAULT_BUTTONS, isOldStarterSet, type QuickButton } from './buttons'
+
 export type ModelId = 'claude-opus-5-5' | 'claude-sonnet-5-5' | 'claude-haiku-5-5'
 export type Effort = 'low' | 'medium' | 'high'
 export type SttProvider = 'webspeech' | 'deepgram'
-
-/** A one-tap prompt. `minutes` is how far back it reads; unset follows the main screen. */
-export interface QuickButton {
-  id: string
-  label: string
-  prompt: string
-  minutes?: number
-}
-
-export const DEFAULT_BUTTONS: QuickButton[] = [
-  { id: 'say', label: 'What do I say?', prompt: 'What should I say next? Give me the words, ready to say out loud.' },
-  { id: 'missed', label: 'What did I miss?', prompt: 'I stopped paying attention. Tell me the current topic, anything decided, and anything asked of me.' },
-  { id: 'ask', label: 'Ask them', prompt: 'Give me three good questions I could ask them next, based on what was just said.' },
-  { id: 'recap', label: 'Recap', prompt: 'Recap the call so far: main points, decisions and open items.', minutes: 0 },
-]
 
 export interface Settings {
   apiKey: string
@@ -65,6 +52,7 @@ export function loadSettings(): Settings {
     const raw = localStorage.getItem(KEY)
     if (raw) {
       const saved = JSON.parse(raw)
+      if (isOldStarterSet(saved.buttons)) delete saved.buttons
       return { ...DEFAULTS, ...saved }
     }
   } catch {}
@@ -73,6 +61,8 @@ export function loadSettings(): Settings {
 
 export function saveSettings(s: Settings) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(s))
+    // Untouched default buttons aren't stored, so improved defaults reach you.
+    const buttons = s.buttons === DEFAULT_BUTTONS ? undefined : s.buttons
+    localStorage.setItem(KEY, JSON.stringify({ ...s, buttons }))
   } catch {}
 }

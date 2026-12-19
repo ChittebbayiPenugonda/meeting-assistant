@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ask, describeError, NO_QUESTION, splitAnswer, type AskHandle, type Turn } from './llm'
-import { loadSettings, saveSettings, type QuickButton, type Settings } from './settings'
+import { loadSettings, saveSettings, type Settings } from './settings'
 import { createWebSpeech, webSpeechSupported } from './speech/webSpeech'
 import { createDeepgram } from './speech/deepgram'
 import type { SpeechEngine } from './speech/types'
@@ -8,6 +8,7 @@ import { fileToDataUrl } from './images'
 import { AnswerCard, type Exchange } from './components/AnswerCard'
 import { SettingsSheet } from './components/SettingsSheet'
 import { TranscriptView } from './components/TranscriptView'
+import { matchButton, tapButton } from './buttons'
 import { CallsSheet } from './components/CallsSheet'
 import { QuickBar } from './components/QuickBar'
 import { createJournal, deleteMeeting, listMeetings, type Meeting } from './meetings'
@@ -21,6 +22,16 @@ const NO_SEG: Seg = { text: '' }
 // its own, so a call must survive that without any taps.
 const RESUME_MS = 30 * 60 * 1000
 
+// The last opening prompt is offered again on the next call.
+const OPENING_KEY = 'meeting-copilot.opening.v1'
+const lastOpening = () => {
+  try {
+    return localStorage.getItem(OPENING_KEY) ?? ''
+  } catch {
+    return ''
+  }
+}
+
 export default function App() {
   const [settings, setSettings] = useState<Settings>(loadSettings)
   const [showSettings, setShowSettings] = useState(() => !loadSettings().apiKey)
@@ -32,6 +43,7 @@ export default function App() {
   const [checking, setChecking] = useState<false | string>(false)
   const [exchanges, setExchanges] = useState<Exchange[]>([])
   const [text, setText] = useState('')
+  const [opening, setOpening] = useState(lastOpening)
   const [images, setImages] = useState<string[]>([])
   const [banner, setBanner] = useState<string | null>(null)
   const [showTranscript, setShowTranscript] = useState(false)
@@ -42,6 +54,8 @@ export default function App() {
   const finalsRef = useRef<Seg[]>([])
   const interimRef = useRef<Seg>(NO_SEG)
   const meRef = useRef<string[]>([]) // the user's speaker id on each connection
+  const openingRef = useRef(opening)
+  openingRef.current = opening
   const savedAnswers = useRef(0)
   const callRef = useRef({ id: uid(), startedAt: Date.now() })
   const enrollRef = useRef<Map<string, number> | null>(null) // word counts per speaker while learning your voice
@@ -80,7 +94,7 @@ export default function App() {
           .filter((x) => x.status === 'done' && x.answer)
           .map(({ id, kind, label, question, answer, model }) => ({ id, kind, label, question, answer, model }))
         if (!finalsRef.current.length && !answers.length) return null
-        return { ...callRef.current, updatedAt: Date.now(), segs: finalsRef.current, me: meRef.current, answers }
+        return { ...callRef.current, updatedAt: Date.now(), segs: finalsRef.current, me: meRef.current, opening: openingRef.current, answers }
       },
       () => setBanner("Couldn't save this call in the browser. Everything still works, but a reload would lose it."),
     ),
@@ -99,6 +113,8 @@ export default function App() {
     setFinals(finalsRef.current)
     meRef.current = m?.me ?? []
     setMeState(meRef.current)
+    openingRef.current = m ? (m.opening ?? '') : lastOpening()
+    setOpening(openingRef.current)
     const xs = (m?.answers ?? []).map((a): Exchange => ({ ...a, images: [], status: 'done' }))
     savedAnswers.current = xs.length // opening a call isn't a change to it
     exchangesRef.current = xs
@@ -189,7 +205,7 @@ export default function App() {
     setChecking('checking for a question…')
     const handle = ask(
       s,
-      { mode: 'auto', transcript: lookBack(AUTO_MINUTES), newSpeech, history: history() },
+      { mode: 'auto', opening: openingRef.current, transcript: lookBack(AUTO_MINUTES), newSpeech, history: history() },
       {
         onText: (snap) => {
           const entry = autoRef.current
@@ -354,14 +370,14 @@ export default function App() {
 
   // ---------- manual ask ----------
 
-  // `button` is the quick button pressed; without one, the text box is sent.
-  const send = (button?: QuickButton) => {
+  const send = () => {
     const s = settingsRef.current
     if (!s.apiKey) {
       setShowSettings(true)
       return
     }
-    const q = (button?.prompt ?? text).trim()
+    const q = text.trim()
+    const { button, extra } = matchButton(text, s.buttons)
     // A look-back named in the question can widen the chosen one, never shrink it.
     const chosen = button?.minutes ?? s.lookBack
     const named = minutesFromText(q)
@@ -370,14 +386,14 @@ export default function App() {
     const id = uid()
     const started = performance.now()
     let first = true
-    setExchanges((xs) => [{ id, kind: 'manual', label: button?.label, question: q, images: imgs, answer: '', status: 'thinking' }, ...xs])
-    if (!button) setText('') // a button leaves your draft alone
+    setExchanges((xs) => [{ id, kind: 'manual', label: button ? button.label + (extra ? ` · ${extra}` : '') : undefined, question: q, images: imgs, answer: '', status: 'thinking' }, ...xs])
+    setText('')
     setImages([])
     // Typing or "Answer now" covers the speech so far.
     consumedRef.current = finalsRef.current.length
     const handle = ask(
       s,
-      { mode: 'manual', transcript: lookBack(minutes), text: q, images: imgs, history: history() },
+      { mode: 'manual', opening: openingRef.current, transcript: lookBack(minutes), text: q, images: imgs, history: history() },
       {
         onText: (snap) => {
           patch(id, first ? { answer: snap, status: 'streaming', ttft: performance.now() - started } : { answer: snap })
@@ -461,6 +477,15 @@ export default function App() {
     </div>
   ) : null
 
+  const editOpening = (v: string) => {
+    openingRef.current = v
+    setOpening(v)
+    try {
+      localStorage.setItem(OPENING_KEY, v)
+    } catch {}
+    journal.changed()
+  }
+
   const canSend = !!text.trim() || images.length > 0
 
   return (
@@ -504,13 +529,24 @@ export default function App() {
       )}
 
       <main className="feed">
-        {exchanges.length === 0 ? (
+        {exchanges.map((x, i) => (
+          <AnswerCard key={x.id} x={x} defaultOpen={i === 0} />
+        ))}
+        {/* The start of the call, so it sits at the bottom once answers come in. */}
+        <label className="opening">
+          Opening prompt
+          <textarea
+            rows={exchanges.length ? 1 : 4}
+            value={opening}
+            placeholder="What is this call, and how should answers be written? Applies to every answer on this call."
+            onChange={(e) => editOpening(e.target.value)}
+          />
+        </label>
+        {exchanges.length === 0 && (
           <div className="empty">
             <p>Answers to questions heard on the call appear here, newest on top.</p>
             <p>You can also type, paste a screenshot, or tap <b>Answer</b> to answer the latest question right now.</p>
           </div>
-        ) : (
-          exchanges.map((x, i) => <AnswerCard key={x.id} x={x} defaultOpen={i === 0} />)
         )}
       </main>
 
@@ -529,7 +565,8 @@ export default function App() {
           minutes={settings.lookBack}
           onMinutes={(lookBack) => updateSettings({ ...settings, lookBack })}
           buttons={settings.buttons}
-          onPress={send}
+          activeId={matchButton(text, settings.buttons).button?.id}
+          onPress={(b) => setText(tapButton(text, b, settings.buttons))}
         />
         <div className="row">
           <button className="icon attach" onClick={() => fileInput.current?.click()} aria-label="Add image">
@@ -559,7 +596,7 @@ export default function App() {
               }
             }}
           />
-          <button className="send" onClick={() => send()}>
+          <button className="send" onClick={send}>
             {canSend ? 'Send' : 'Answer'}
           </button>
         </div>

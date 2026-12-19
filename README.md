@@ -10,7 +10,8 @@ It's powered by Claude. It runs entirely in Safari on your phone, and there's no
 - **Knows your business.** Paste product notes, pricing, FAQs, talk tracks or account details into *About me and this call* in Settings, and answers draw on them.
 - **Tells you and the customer apart.** With Deepgram speech recognition, the transcript shows **Me** and **Them**, and only the customer's questions trigger answers.
 - **Remembers the call.** The transcript is saved with times as the call goes, so a reload or closed tab doesn't lose it. Questions read the last 3 minutes by default; pick anything from 1 minute to the whole call next to the quick buttons, or just say it ("what did they want in the last 20 minutes?"). Past calls are under the clock icon, and you can open one and ask about it.
-- **Quick buttons.** One-tap prompts above the text box. Rename, reorder, rewrite or add your own in Settings, and choose how far back each one reads.
+- **Opening prompt.** Write what the call is and how you want answers at the start. It applies to every answer on that call, is saved with it, and is offered again on the next one.
+- **Quick buttons.** Saved prompts above the text box. A tap fills the box without sending, so you can attach a screenshot or add a note first; tap again to take it back out. Rename, reorder, rewrite or add your own in Settings, and choose how far back each one reads.
 - **Looks things up.** When a question needs current or specific facts, Claude can search the web or read a link you paste.
 - **Handles screenshots and photos.** Paste a screenshot of an error, a dashboard or an email, or take a photo of your laptop screen, and ask about it.
 - **Takes typed questions.** Type anything, ask follow-ups like "shorter" or "more detail on the second point", or tap **Answer** to answer the customer's latest question right away.
