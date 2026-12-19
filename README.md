@@ -7,11 +7,11 @@ It's powered by Claude. It runs entirely in Safari on your phone, and there's no
 ## What it does
 
 - **Answers customer questions as they come up.** Pricing, product capabilities, integrations, troubleshooting steps, policy details: each answer opens with a one-line restatement of the question, then a sentence you can say out loud, then a few supporting points.
-- **Knows your business.** Paste product notes, pricing, FAQs, talk tracks or account details into *About me and this call* in Settings, and answers draw on them.
+- **Knows your business.** Paste product notes, pricing, FAQs, talk tracks or account details into the opening prompt, and answers draw on them.
 - **Tells you and the customer apart.** With Deepgram speech recognition, the transcript shows **Me** and **Them**, and only the customer's questions trigger answers.
-- **Remembers the call.** The transcript is saved with times as the call goes, so a reload or closed tab doesn't lose it. Questions read the last 3 minutes by default; pick anything from 1 minute to the whole call next to the quick buttons, or just say it ("what did they want in the last 20 minutes?"). Past calls are under the clock icon, and you can open one and ask about it.
+- **Remembers the call.** The transcript is saved with times as the call goes, so a reload or closed tab doesn't lose it. Questions read the last 3 minutes by default; pick anything from 1 minute to the whole call next to the quick buttons, or just say it ("what did they want in the last 20 minutes?"). Each call is a session: **+** starts a new one, and the clock icon lists past ones to reopen, ask about or delete.
 - **Opening prompt.** Write what the call is and how you want answers at the start. It applies to every answer on that call, is saved with it, and is offered again on the next one.
-- **Quick buttons.** Saved prompts above the text box. A tap fills the box without sending, so you can attach a screenshot or add a note first; tap again to take it back out. Rename, reorder, rewrite or add your own in Settings, and choose how far back each one reads.
+- **Quick buttons.** Saved prompts above the text box. A tap fills the box without sending, so you can attach a screenshot or add a note first; tap again to take it back out. They're defined in `src/buttons.ts`.
 - **Looks things up.** When a question needs current or specific facts, Claude can search the web or read a link you paste.
 - **Handles screenshots and photos.** Paste a screenshot of an error, a dashboard or an email, or take a photo of your laptop screen, and ask about it.
 - **Takes typed questions.** Type anything, ask follow-ups like "shorter" or "more detail on the second point", or tap **Answer** to answer the customer's latest question right away.
@@ -21,8 +21,8 @@ It's powered by Claude. It runs entirely in Safari on your phone, and there's no
 
 1. Open **https://chittebbayipenugonda.github.io/meeting-assistant/** in Safari on your iPhone.
 2. Paste an Anthropic API key from [console.anthropic.com](https://console.anthropic.com). API usage is billed separately from a Claude subscription, so add credits, and set a monthly spend limit there.
-3. Optionally, fill in *About me and this call* with your role, product and anything else the assistant should know.
-4. When the call starts, tap **Start listening** and allow the microphone.
+3. Optionally, paste an opening prompt with your role, product and anything else the assistant should know.
+4. When the call starts, tap **Listen** and allow the microphone.
 5. Play the call through your laptop's **speakers**, not headphones, so the phone can hear the customer. Keep the page open; the screen stays on while the app is listening.
 
 ### Speech recognition
@@ -34,16 +34,9 @@ It's powered by Claude. It runs entirely in Safari on your phone, and there's no
 
 With Deepgram, tell the app which voice is yours once per session. Either tap **Learn my voice** and talk for a few seconds, or tap the speaker label on one of your own lines.
 
-### Settings
+### Defaults
 
-| Setting | Default | Notes |
-|---|---|---|
-| Model | Sonnet 5.5 | Opus 5.5 is the most capable but slower; Haiku 5.5 is the fastest and cheapest |
-| Thinking effort | Low | Raise it for complex technical questions |
-| Think before answering | Off | Improves hard answers but delays the first word. Opus always thinks |
-| Web search | On | Used only when a question needs current facts ($10 per 1,000 searches). An org admin may need to allow it in the Anthropic Console |
-| Fast mode | Off | Opus only: faster output at twice the price |
-| Auto | On | Turn it off to answer only when you tap **Answer** |
+There's nothing to tune. Answers use Claude Sonnet 5.5 at medium effort with web search on ($10 per 1,000 searches; an org admin may need to allow it in the Anthropic Console). Questions you send may think first; automatic answers don't, so they start right away. **Auto** at the top turns automatic answers on or off.
 
 ## How it works
 
@@ -65,7 +58,7 @@ laptop speaker ──► iPhone mic ──► speech-to-text ──► transcrip
 
 ### Cost
 
-Every new phrase from the customer is one small Claude request. On Sonnet 5.5, a busy one-hour call typically comes to around $1–3. Haiku 5.5 is about 20× cheaper. To pay only for questions you choose, turn **Auto** off.
+Every new phrase from the customer is one small Claude request. On Sonnet 5.5, a busy one-hour call typically comes to around $1–3. To pay only for questions you choose, turn **Auto** off.
 
 ## Practice Pad
 

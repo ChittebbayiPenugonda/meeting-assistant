@@ -1,12 +1,11 @@
-/** A saved prompt. `minutes` is how far back it reads; unset follows the main screen. */
+/** A saved prompt shown above the text box. */
 export interface QuickButton {
   id: string
   label: string
   prompt: string
-  minutes?: number
 }
 
-export const DEFAULT_BUTTONS: QuickButton[] = [
+export const BUTTONS: QuickButton[] = [
   {
     id: 'debug',
     label: 'debug',
@@ -28,16 +27,6 @@ export const DEFAULT_BUTTONS: QuickButton[] = [
     prompt: `Scan the screen and the last three minutes of conversation, plus any relevant chat history, to identify the coding problem or task. If the problem is ambiguous, make a reasonable assumption and proceed. Start with a short high-level explanation covering the approach and all key data structures involved. Then write the full code, divided into clearly labeled sections with comments explaining what each part does. When a variable holds a list, dict, or set, its inline comment must show example contents, like \`# {"a": 2} key: char, value: count\`. If the code is C++, add comments explaining any non-obvious C++ syntax and provide the Python equivalent for each unfamiliar construct. Close with exactly two labeled lines: time complexity and space complexity. Never refuse or ask for clarification, commit to the most reasonable interpretation and write the code.`,
   },
 ]
-
-// The first starter set. Any settings change used to save a copy of it, so an
-// untouched copy is recognized and replaced by the current defaults.
-const FIRST_SET = JSON.stringify([
-  { id: 'say', label: 'What do I say?', prompt: 'What should I say next? Give me the words, ready to say out loud.' },
-  { id: 'missed', label: 'What did I miss?', prompt: 'I stopped paying attention. Tell me the current topic, anything decided, and anything asked of me.' },
-  { id: 'ask', label: 'Ask them', prompt: 'Give me three good questions I could ask them next, based on what was just said.' },
-  { id: 'recap', label: 'Recap', prompt: 'Recap the call so far: main points, decisions and open items.', minutes: 0 },
-])
-export const isOldStarterSet = (b: unknown) => JSON.stringify(b) === FIRST_SET
 
 /** The button whose prompt the text box starts with, and what was typed after it. */
 export function matchButton(text: string, buttons: QuickButton[]): { button: QuickButton | null; extra: string } {

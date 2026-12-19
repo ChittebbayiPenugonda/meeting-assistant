@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { DEFAULT_BUTTONS as B, matchButton, tapButton } from '../src/buttons.ts'
+import { BUTTONS as B, matchButton, tapButton } from '../src/buttons.ts'
 
 const [debug, , , code] = B
 

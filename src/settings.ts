@@ -1,68 +1,55 @@
-import { DEFAULT_BUTTONS, isOldStarterSet, type QuickButton } from './buttons'
-
-export type ModelId = 'claude-opus-5-5' | 'claude-sonnet-5-5' | 'claude-haiku-5-5'
-export type Effort = 'low' | 'medium' | 'high'
-export type SttProvider = 'webspeech' | 'deepgram'
-
 export interface Settings {
   apiKey: string
-  model: ModelId
-  effort: Effort
-  fast: boolean
-  think: boolean
-  webSearch: boolean
-  autoAnswer: boolean
-  stt: SttProvider
+  /** Optional. With a key, Deepgram does the listening; without, Safari does. */
   deepgramKey: string
-  lang: string
-  context: string
+  autoAnswer: boolean
   /** How many minutes of the call your questions read; 0 is the whole call. */
   lookBack: number
-  buttons: QuickButton[]
 }
-
-export const MODELS: { id: ModelId; label: string }[] = [
-  { id: 'claude-opus-5-5', label: 'Opus 5.5 (smartest)' },
-  { id: 'claude-sonnet-5-5', label: 'Sonnet 5.5 (fast, recommended)' },
-  { id: 'claude-haiku-5-5', label: 'Haiku 5.5 (fastest, cheapest)' },
-]
 
 export const DEFAULTS: Settings = {
   apiKey: '',
-  model: 'claude-sonnet-5-5',
-  effort: 'low',
-  fast: false,
-  think: false,
-  webSearch: true,
-  autoAnswer: true,
-  stt: 'webspeech',
   deepgramKey: '',
-  lang: 'en-US',
-  context: '',
+  autoAnswer: true,
   lookBack: 3,
-  buttons: DEFAULT_BUTTONS,
 }
 
 const KEY = 'meeting-copilot.settings.v1'
 
 // Everything lives in this browser's localStorage only. Nothing is sent
-// anywhere except Anthropic (and Deepgram, if you pick it).
+// anywhere except Anthropic (and Deepgram, if you add a key).
 export function loadSettings(): Settings {
   try {
-    const raw = localStorage.getItem(KEY)
-    if (raw) {
-      const saved = JSON.parse(raw)
-      if (isOldStarterSet(saved.buttons)) delete saved.buttons
-      return { ...DEFAULTS, ...saved }
-    }
+    const { apiKey, deepgramKey, autoAnswer, lookBack } = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') }
+    return { apiKey, deepgramKey, autoAnswer, lookBack }
   } catch {}
   return { ...DEFAULTS }
 }
 
 export function saveSettings(s: Settings) {
   try {
-    // Untouched default buttons aren't stored, so improved defaults reach you.
-    const buttons = s.buttons === DEFAULT_BUTTONS ? undefined : s.buttons
-    localStorage.setItem(KEY, JSON.stringify({ ...s, buttons }))
+    localStorage.setItem(KEY, JSON.stringify(s))
+  } catch {}
+}
+
+const OPENING_KEY = 'meeting-copilot.opening.v1'
+
+/** The last opening prompt, offered again on the next session. */
+export function loadOpening(): string {
+  try {
+    // Before opening prompts, this was "About me and this call" in Settings.
+    const saved = localStorage.getItem(OPENING_KEY)
+    if (saved !== null) return saved
+    const context = JSON.parse(localStorage.getItem(KEY) || '{}').context ?? ''
+    if (context) saveOpening(context)
+    return context
+  } catch {
+    return ''
+  }
+}
+
+export function saveOpening(text: string) {
+  try {
+    localStorage.setItem(OPENING_KEY, text)
   } catch {}
 }

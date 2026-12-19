@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ask, describeError, NO_QUESTION, splitAnswer, type AskHandle, type Turn } from './llm'
-import { loadSettings, saveSettings, type Settings } from './settings'
+import { loadOpening, loadSettings, saveOpening, saveSettings, type Settings } from './settings'
 import { createWebSpeech, webSpeechSupported } from './speech/webSpeech'
 import { createDeepgram } from './speech/deepgram'
 import type { SpeechEngine } from './speech/types'
@@ -8,29 +8,20 @@ import { fileToDataUrl } from './images'
 import { AnswerCard, type Exchange } from './components/AnswerCard'
 import { SettingsSheet } from './components/SettingsSheet'
 import { TranscriptView } from './components/TranscriptView'
-import { matchButton, tapButton } from './buttons'
+import { BUTTONS, matchButton, tapButton } from './buttons'
 import { CallsSheet } from './components/CallsSheet'
 import { QuickBar } from './components/QuickBar'
-import { createJournal, deleteMeeting, listMeetings, type Meeting } from './meetings'
+import { createJournal, listMeetings, type Meeting } from './meetings'
 import { AUTO_MINUTES, connectionOf, minutesFromText, recall, toggleMe, WHOLE_CALL, type Seg } from './transcript'
 
 const uid = () => Math.random().toString(36).slice(2, 10)
 const wordCount = (s: string) => (s.trim() ? s.trim().split(/\s+/).length : 0)
 const ENROLL_MS = 5000
+const LANG = 'en-US'
 const NO_SEG: Seg = { text: '' }
 // Reopening the page this soon picks the call back up. Safari reloads tabs on
 // its own, so a call must survive that without any taps.
 const RESUME_MS = 30 * 60 * 1000
-
-// The last opening prompt is offered again on the next call.
-const OPENING_KEY = 'meeting-copilot.opening.v1'
-const lastOpening = () => {
-  try {
-    return localStorage.getItem(OPENING_KEY) ?? ''
-  } catch {
-    return ''
-  }
-}
 
 export default function App() {
   const [settings, setSettings] = useState<Settings>(loadSettings)
@@ -43,7 +34,7 @@ export default function App() {
   const [checking, setChecking] = useState<false | string>(false)
   const [exchanges, setExchanges] = useState<Exchange[]>([])
   const [text, setText] = useState('')
-  const [opening, setOpening] = useState(lastOpening)
+  const [opening, setOpening] = useState(loadOpening)
   const [images, setImages] = useState<string[]>([])
   const [banner, setBanner] = useState<string | null>(null)
   const [showTranscript, setShowTranscript] = useState(false)
@@ -113,7 +104,7 @@ export default function App() {
     setFinals(finalsRef.current)
     meRef.current = m?.me ?? []
     setMeState(meRef.current)
-    openingRef.current = m ? (m.opening ?? '') : lastOpening()
+    openingRef.current = m ? (m.opening ?? '') : loadOpening()
     setOpening(openingRef.current)
     const xs = (m?.answers ?? []).map((a): Exchange => ({ ...a, images: [], status: 'done' }))
     savedAnswers.current = xs.length // opening a call isn't a change to it
@@ -331,18 +322,14 @@ export default function App() {
       },
     }
     let engine: SpeechEngine
-    if (s.stt === 'deepgram') {
-      if (!s.deepgramKey) {
-        setBanner('Add a Deepgram API key in Settings, or switch to Safari speech.')
-        return
-      }
-      engine = createDeepgram(s.deepgramKey, s.lang, handlers)
+    if (s.deepgramKey) {
+      engine = createDeepgram(s.deepgramKey, LANG, handlers)
     } else {
       if (!webSpeechSupported()) {
-        setBanner('This browser has no built-in speech recognition. Use Safari, or switch to Deepgram in Settings.')
+        setBanner('This browser has no built-in speech recognition. Use Safari, or add a Deepgram key (gear icon).')
         return
       }
-      engine = createWebSpeech(s.lang, handlers)
+      engine = createWebSpeech(LANG, handlers)
     }
     engineRef.current = engine
     if (!finalsRef.current.length) callRef.current.startedAt = Date.now()
@@ -377,9 +364,9 @@ export default function App() {
       return
     }
     const q = text.trim()
-    const { button, extra } = matchButton(text, s.buttons)
+    const { button, extra } = matchButton(text, BUTTONS)
     // A look-back named in the question can widen the chosen one, never shrink it.
-    const chosen = button?.minutes ?? s.lookBack
+    const chosen = s.lookBack
     const named = minutesFromText(q)
     const minutes = chosen === WHOLE_CALL || named === WHOLE_CALL ? WHOLE_CALL : Math.max(chosen, named ?? 0)
     const imgs = images
@@ -448,23 +435,10 @@ export default function App() {
     }, ENROLL_MS)
   }
 
-  // Deletes a call for good. The pending save is dropped so it can't return.
-  const forget = (id: string) => {
-    journal.discard()
-    deleteMeeting(id).catch(() => setBanner("Couldn't delete the saved copy of that call. Try again from Saved calls."))
-  }
-
-  const clearSession = () => {
-    if (!confirm("Delete this call's transcript and answers? This cannot be undone.")) return
-    forget(callRef.current.id)
-    load(null)
-    setShowSettings(false)
-  }
-
   // The connection now in use: you're asked which voice is yours once on each.
   const lastVoice = interim.spk ?? finals[finals.length - 1]?.spk
   const voices = lastVoice && connectionOf(lastVoice)
-  const canDiarize = listening && settings.stt === 'deepgram'
+  const canDiarize = listening && !!settings.deepgramKey
   const speakerHint = !canDiarize ? null : enrolling ? (
     <div className="hint live">Say a sentence or two now so I learn your voice…</div>
   ) : !me.some((m) => connectionOf(m) === voices) ? (
@@ -480,9 +454,7 @@ export default function App() {
   const editOpening = (v: string) => {
     openingRef.current = v
     setOpening(v)
-    try {
-      localStorage.setItem(OPENING_KEY, v)
-    } catch {}
+    saveOpening(v)
     journal.changed()
   }
 
@@ -493,7 +465,7 @@ export default function App() {
       <header className="topbar">
         <button className={`listen ${listening ? 'on' : ''}`} onClick={listening ? stopListening : startListening}>
           <span className="dot" />
-          {listening ? 'Listening' : 'Start listening'}
+          {listening ? 'Listening' : 'Listen'}
         </button>
         <button
           className={`chip ${settings.autoAnswer ? 'active' : ''}`}
@@ -502,10 +474,13 @@ export default function App() {
         >
           Auto {settings.autoAnswer ? 'on' : 'off'}
         </button>
-        <button className="icon" onClick={() => journal.flush().then(() => setShowCalls(true))} aria-label="Saved calls">
+        <button className="icon" onClick={() => openCall(null)} aria-label="New session">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+        <button className="icon" onClick={() => journal.flush().then(() => setShowCalls(true))} aria-label="Sessions">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
         </button>
-        <button className="icon settings" onClick={() => setShowSettings(true)} aria-label="Settings">
+        <button className="icon" onClick={() => setShowSettings(true)} aria-label="Keys">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         </button>
       </header>
@@ -519,7 +494,7 @@ export default function App() {
         onPickMe={(spk) => setMe(toggleMe(meRef.current, spk))}
         status={checking}
         hint={speakerHint}
-        placeholder={listening ? 'Listening… put the phone near your laptop speaker.' : 'Tap Start listening when the call begins.'}
+        placeholder={listening ? 'Listening… put the phone near your laptop speaker.' : 'Tap Listen when the call begins.'}
       />
 
       {banner && (
@@ -538,16 +513,10 @@ export default function App() {
           <textarea
             rows={exchanges.length ? 1 : 4}
             value={opening}
-            placeholder="What is this call, and how should answers be written? Applies to every answer on this call."
+            placeholder="Paste it here. It applies to every answer in this session."
             onChange={(e) => editOpening(e.target.value)}
           />
         </label>
-        {exchanges.length === 0 && (
-          <div className="empty">
-            <p>Answers to questions heard on the call appear here, newest on top.</p>
-            <p>You can also type, paste a screenshot, or tap <b>Answer</b> to answer the latest question right now.</p>
-          </div>
-        )}
       </main>
 
       <footer className="composer">
@@ -564,9 +533,9 @@ export default function App() {
         <QuickBar
           minutes={settings.lookBack}
           onMinutes={(lookBack) => updateSettings({ ...settings, lookBack })}
-          buttons={settings.buttons}
-          activeId={matchButton(text, settings.buttons).button?.id}
-          onPress={(b) => setText(tapButton(text, b, settings.buttons))}
+          buttons={BUTTONS}
+          activeId={matchButton(text, BUTTONS).button?.id}
+          onPress={(b) => setText(tapButton(text, b, BUTTONS))}
         />
         <div className="row">
           <button className="icon attach" onClick={() => fileInput.current?.click()} aria-label="Add image">
@@ -622,7 +591,6 @@ export default function App() {
           settings={settings}
           onChange={updateSettings}
           onClose={() => setShowSettings(false)}
-          onClear={clearSession}
           listening={listening}
         />
       )}

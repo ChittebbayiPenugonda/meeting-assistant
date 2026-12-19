@@ -94,8 +94,6 @@ input, select, textarea { font: inherit; font-size: 16px; color: var(--text); }
 
 /* feed */
 .feed { flex: 1; overflow-y: auto; padding: 0 16px 12px; -webkit-overflow-scrolling: touch; }
-.empty { color: var(--muted); font-size: 15px; padding: 24px 4px; }
-.empty p { margin: 0 0 10px; }
 
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; margin-bottom: 10px; overflow: hidden; }
 .card.open { border-color: color-mix(in srgb, var(--text) 25%, var(--border)); }
@@ -166,23 +164,16 @@ input, select, textarea { font: inherit; font-size: 16px; color: var(--text); }
 .sheet-head .done { color: var(--accent); font-weight: 600; font-size: 17px; }
 .sheet-head .done:disabled { opacity: .35; }
 .sheet-body { flex: 1; overflow-y: auto; padding: 16px; max-width: 760px; width: 100%; margin: 0 auto; }
-.sheet-body h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 24px 0 8px; }
 .sheet-body label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 14px; }
 .sheet-body input[type=password], .sheet-body input[type=text], .sheet-body select, .sheet-body textarea {
   display: block; width: 100%; margin-top: 6px; padding: 10px 12px; font-weight: 400;
   border: 1px solid var(--border); border-radius: 10px; background: var(--surface);
 }
-.sheet-body input[type=range] { display: block; width: 100%; margin-top: 8px; accent-color: var(--accent); }
-.sheet-body label.check { display: flex; gap: 10px; align-items: flex-start; }
-.sheet-body label.check input { margin-top: 4px; width: 18px; height: 18px; accent-color: var(--accent); }
 .sheet-body small { display: block; font-weight: 400; color: var(--muted); font-size: 13px; }
-.sheet-body .hint { margin: -8px 0 14px; }
-.intro { background: var(--surface); border: 1px solid var(--border); padding: 12px; border-radius: 12px; font-size: 14.5px; margin: 0 0 16px; }
 .fine { font-size: 13px; color: var(--muted); }
-.danger { color: var(--live); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; margin-top: 8px; width: 100%; }
 
 /* quick prompts */
-.icon.settings { margin-left: 0; }
+.topbar .icon + .icon { margin-left: 0; }
 .quickbar { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; scrollbar-width: none; }
 .quickbar::-webkit-scrollbar { display: none; }
 .quickbar > * { flex-shrink: 0; height: 36px; border-radius: 18px; padding: 0 13px; font-size: 14px; }
@@ -190,17 +181,6 @@ input, select, textarea { font: inherit; font-size: 16px; color: var(--text); }
 .quick.active { border-color: var(--accent); color: var(--accent); }
 .quick:active { border-color: var(--accent); }
 .quickbar .span { font-size: 14px; background: none; border: 1px solid transparent; color: var(--muted); padding: 0 2px; }
-
-/* quick button editor */
-.hint-top { margin-bottom: 10px; }
-.qb { border: 1px solid var(--border); border-radius: 12px; padding: 4px 10px 10px; margin-bottom: 10px; }
-.qb-row { display: flex; gap: 4px; align-items: center; }
-.qb-row input { flex: 1; min-width: 0; }
-.qb-row button { width: 36px; height: 40px; margin-top: 6px; color: var(--muted); }
-.qb-row button:disabled { opacity: .3; }
-.qb textarea { field-sizing: content; min-height: 66px; resize: none; }
-.qb-actions { display: flex; gap: 8px; }
-.qb-actions button, .new-call { border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; background: var(--surface); }
 
 /* saved calls */
 .new-call { width: 100%; font-weight: 600; margin-bottom: 14px; }

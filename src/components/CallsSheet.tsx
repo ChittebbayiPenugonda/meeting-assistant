@@ -29,19 +29,19 @@ export function CallsSheet({
   }, [])
 
   return (
-    <div className="sheet" role="dialog" aria-modal="true" aria-label="Saved calls">
+    <div className="sheet" role="dialog" aria-modal="true" aria-label="Sessions">
       <div className="sheet-head">
-        <h2>Saved calls</h2>
+        <h2>Sessions</h2>
         <button className="done" onClick={onClose}>
           Done
         </button>
       </div>
       <div className="sheet-body">
         <button className="new-call" onClick={onNew}>
-          Start a new call
+          New session
         </button>
-        {error && <p className="fine">This browser wouldn't open its storage, so calls can't be saved here. Private tabs often do this.</p>}
-        {calls?.length === 0 && <p className="fine">Nothing saved yet. Calls save themselves as soon as something is heard or asked.</p>}
+        {error && <p className="fine">This browser wouldn't open its storage, so sessions can't be saved here. Private tabs often do this.</p>}
+        {calls?.length === 0 && <p className="fine">Nothing saved yet. Sessions save themselves as soon as something is heard or asked.</p>}
         {calls?.map((m) => (
           <div className="saved" key={m.id}>
             <button className="saved-open" onClick={() => onOpen(m)}>
@@ -53,9 +53,9 @@ export function CallsSheet({
             </button>
             <button
               className="saved-del"
-              aria-label={`Delete call from ${when(m.startedAt)}`}
+              aria-label={`Delete session from ${when(m.startedAt)}`}
               onClick={async () => {
-                if (!confirm('Delete this call and its transcript? This cannot be undone.')) return
+                if (!confirm('Delete this session and its transcript? This cannot be undone.')) return
                 onDeleted(m.id) // first, so the open call can't be written back
                 try {
                   await deleteMeeting(m.id)

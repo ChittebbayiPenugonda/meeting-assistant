@@ -4,6 +4,9 @@ import type { Recall } from './transcript'
 
 export const NO_QUESTION = 'NO_QUESTION'
 
+const MODEL = 'claude-sonnet-5-5'
+const EFFORT = 'medium'
+
 const SYSTEM = `You are a real-time meeting copilot. The user is on a live call and glances at your answers on their phone while talking, so every answer must be fast to read and immediately usable.
 
 The transcript comes from a phone microphone sitting next to the user's laptop, and it has speech-recognition errors. Infer the intended words, especially technical terms that were misheard. Lines may be labeled by automatic speaker detection: "Me:" is the user, "Them:" is the other side, and "Speaker N:" means the user hasn't said which voice is theirs yet. Labels are occasionally wrong. Without labels, the transcript mixes everyone. Each line starts with the time it was said, and the transcript's "covers" note says which stretch of the call you were given. If the user asks about something that isn't in that stretch, say it isn't in the part you can see and suggest choosing a longer look-back; never guess what was said.
@@ -14,7 +17,7 @@ Answer format (if the user's message asks for its own structure, length or level
 - Then, only if it adds value, up to 5 short bullets: key points, numbers, trade-offs or talking points.
 - For coding or technical problems, give a complete, correct, minimal code block with a language tag, then 1 to 3 bullets on the approach and time/space complexity.
 - No preamble, no restating the transcript, no closing offers, no filler.
-- When the question is about the user personally (their experience, opinions, background), answer in first person as the user, using their background below. Do not invent specific facts about them that the background doesn't support; give a framework they can fill in instead.`
+- When the question is about the user personally (their experience, opinions, background), answer in first person as the user, using what their opening prompt says about them. Do not invent specific facts about them that it doesn't support; give a framework they can fill in instead.`
 
 export interface Turn {
   kind: 'auto' | 'manual'
@@ -107,16 +110,6 @@ export interface AskHandle {
   abort: () => void
 }
 
-// Thinking adds a pause before the first word. Off by default for speed.
-// Sonnet 5.5 turns it off with `between_tools`; Haiku 5.5 accepts `disabled`;
-// Opus 5.5 always thinks (low effort keeps it short).
-function thinkingFor(s: Settings): Anthropic.Beta.BetaThinkingConfigParam | undefined {
-  if (s.think) return undefined
-  if (s.model === 'claude-sonnet-5-5') return { type: 'between_tools' }
-  if (s.model === 'claude-haiku-5-5') return { type: 'disabled' }
-  return undefined
-}
-
 const WEB_TOOLS: Anthropic.Beta.BetaToolUnion[] = [
   { type: 'web_search_20260209', name: 'web_search', max_uses: 3 },
   { type: 'web_fetch_20260209', name: 'web_fetch', max_uses: 2 },
@@ -131,15 +124,13 @@ export function ask(settings: Settings, input: AskInput, cb: AskCallbacks): AskH
   const client = new Anthropic({ apiKey: settings.apiKey, dangerouslyAllowBrowser: true, maxRetries: 1 })
   const system =
     SYSTEM +
-    (settings.webSearch
-      ? '\n\nYou can search the web and fetch pages. Use them only when the answer depends on current or specific facts you are unsure of (recent events, prices, a company or product, docs for a specific version). Most interview and technical questions need no search: answer them directly.'
-      : '') +
+    '\n\nYou can search the web and fetch pages. Use them only when the answer depends on current or specific facts you are unsure of (recent events, prices, a company or product, docs for a specific version). Most interview and technical questions need no search: answer them directly.' +
     (input.opening.trim()
       ? `\n\nThe user wrote this opening prompt for the call. Apply it to every answer:\n<opening_prompt>\n${input.opening.trim()}\n</opening_prompt>`
-      : '') +
-    (settings.context.trim() ? `\n\n<user_background>\n${settings.context.trim()}\n</user_background>` : '')
-  const isHaiku = settings.model === 'claude-haiku-5-5'
-  const thinking = thinkingFor(settings)
+      : '')
+  // Thinking makes your own questions (code especially) more accurate. Automatic
+  // answers skip it: it would hold back the first word of every one.
+  const thinking: Anthropic.Beta.BetaThinkingConfigParam = { type: input.mode === 'auto' ? 'between_tools' : 'adaptive' }
   const messages = buildMessages(input)
 
   let current: { abort: () => void } | null = null
@@ -147,20 +138,20 @@ export function ask(settings: Settings, input: AskInput, cb: AskCallbacks): AskH
   let full = '' // text across every text block and continuation
 
   const run = async () => {
-    let model: string = settings.model
+    let model: string = MODEL
     // A long server-tool turn can come back as `pause_turn`; send it back to continue.
     for (let round = 0; round < 3; round++) {
       const stream = client.beta.messages.stream({
-        model: settings.model,
+        model: MODEL,
         max_tokens: 16000,
         system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
         messages,
-        output_config: { effort: settings.effort },
-        ...(thinking ? { thinking } : {}),
-        ...(settings.webSearch ? { tools: WEB_TOOLS } : {}),
-        ...(settings.fast && settings.model === 'claude-opus-5-5' ? { speed: 'fast' as const } : {}),
+        output_config: { effort: EFFORT },
+        thinking,
+        tools: WEB_TOOLS,
         // If a safety classifier declines, retry on a suitable model instead of failing.
-        ...(isHaiku ? {} : { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const }),
+        betas: ['server-side-fallback-2026-07-01'],
+        fallbacks: 'default',
       })
       current = stream
       if (aborted) stream.abort()
