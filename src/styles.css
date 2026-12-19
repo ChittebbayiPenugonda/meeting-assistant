@@ -65,8 +65,10 @@ input, select, textarea { font: inherit; font-size: 16px; color: var(--text); }
   display: block; text-align: left; margin: 0 16px 8px; padding: 10px 12px; cursor: pointer;
   background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
   font-size: 14px; line-height: 1.45; color: var(--text);
-  max-height: 30dvh; overflow-y: auto;
 }
+/* About three lines, pinned to the newest words. Tap to expand. */
+.transcript .lines { max-height: 4.5em; overflow: hidden; }
+.transcript .lines.expanded { max-height: 45dvh; overflow-y: auto; overscroll-behavior: contain; }
 .transcript .seg { margin: 2px 0; }
 .transcript .seg.mine { color: var(--muted); }
 .transcript .interim { color: var(--muted); }
