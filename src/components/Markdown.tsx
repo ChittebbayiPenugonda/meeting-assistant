@@ -13,18 +13,22 @@ function extractText(node: any): string {
 function CodeBlock(props: any) {
   const [copied, setCopied] = useState(false)
   const { node: _node, ...rest } = props
+  const lang = /language-([\w+#-]+)/.exec(props.children?.props?.className ?? '')?.[1] ?? 'code'
   return (
     <div className="codeblock">
-      <button
-        className="copy-code"
-        onClick={() => {
-          navigator.clipboard.writeText(extractText(props.children)).catch(() => {})
-          setCopied(true)
-          setTimeout(() => setCopied(false), 1200)
-        }}
-      >
-        {copied ? 'Copied' : 'Copy'}
-      </button>
+      <div className="code-head">
+        <span>{lang}</span>
+        <button
+          className="copy-code"
+          onClick={() => {
+            navigator.clipboard.writeText(extractText(props.children)).catch(() => {})
+            setCopied(true)
+            setTimeout(() => setCopied(false), 1200)
+          }}
+        >
+          {copied ? 'Copied' : 'Copy'}
+        </button>
+      </div>
       <pre {...rest} />
     </div>
   )

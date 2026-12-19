@@ -126,9 +126,11 @@ input, select, textarea { font: inherit; font-size: 16px; color: var(--text); }
 .prose :not(pre) > code { font-family: var(--mono); font-size: .88em; background: color-mix(in srgb, var(--text) 8%, transparent); padding: 1px 5px; border-radius: 5px; overflow-wrap: anywhere; }
 .codeblock { position: relative; margin: .7em -14px; }
 .codeblock pre { margin: 0; padding: 12px 14px; background: var(--code-bg); color: #e6e6e6; overflow-x: auto; font-size: 13px; line-height: 1.5; }
-.codeblock pre code { font-family: var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
-.codeblock pre code.hljs { background: transparent; padding: 0; }
-.copy-code { position: absolute; top: 6px; right: 8px; font-size: 12px; padding: 3px 9px; border-radius: 7px; color: #ddd; background: rgba(255,255,255,.1); }
+.codeblock pre code { font-family: var(--mono); white-space: pre; overflow-wrap: normal; }
+.codeblock pre code.hljs { background: transparent; padding: 0; overflow: visible; width: max-content; min-width: 100%; }
+/* The header stays put while the code under it scrolls sideways. */
+.code-head { display: flex; justify-content: space-between; align-items: center; padding: 6px 8px 6px 14px; background: var(--code-bg); color: #9a9993; font: 12px var(--mono); border-bottom: 1px solid rgba(255,255,255,.08); }
+.copy-code { font: 12px/1.4 -apple-system, system-ui, sans-serif; padding: 4px 10px; border-radius: 7px; color: #ddd; background: rgba(255,255,255,.1); }
 
 /* composer */
 .composer {
