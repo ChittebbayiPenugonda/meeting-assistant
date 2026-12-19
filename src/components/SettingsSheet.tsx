@@ -23,7 +23,8 @@ export function SettingsSheet({
         <label>
           Anthropic API key
           <input
-            type="password"
+            type="text"
+            className="secret"
             autoComplete="off"
             autoCapitalize="off"
             spellCheck={false}
@@ -36,7 +37,8 @@ export function SettingsSheet({
         <label>
           Deepgram API key (optional)
           <input
-            type="password"
+            type="text"
+            className="secret"
             autoComplete="off"
             autoCapitalize="off"
             spellCheck={false}

@@ -54,7 +54,6 @@ export default function App() {
   const engineRef = useRef<SpeechEngine | null>(null)
   const wantListenRef = useRef(false)
   const wakeLock = useRef<any>(null)
-  const fileInput = useRef<HTMLInputElement>(null)
 
   const updateSettings = (s: Settings) => {
     setSettings(s)
@@ -262,15 +261,37 @@ export default function App() {
       .catch((err) => patch(id, { status: 'error', error: describeError(err) }))
   }
 
-  const addFiles = async (files: Iterable<File>) => {
-    for (const f of files) {
-      if (!f.type.startsWith('image/')) continue
-      try {
-        const url = await fileToDataUrl(f)
-        setImages((xs) => [...xs, url])
-      } catch {
-        setBanner('Could not read that image.')
+  const addImage = async (image: Blob) => {
+    try {
+      const url = await fileToDataUrl(image)
+      setImages((xs) => [...xs, url])
+    } catch {
+      setBanner('Could not read that image.')
+    }
+  }
+
+  // The paste button. iPhone Safari only allows this straight from a tap (so
+  // nothing may be awaited before read()), and shows its own small "Paste"
+  // bubble to confirm.
+  const pasteFromClipboard = async () => {
+    setBanner(null)
+    try {
+      const items = await navigator.clipboard.read()
+      let found = false
+      for (const item of items) {
+        const image = item.types.find((t) => t.startsWith('image/'))
+        if (image) {
+          found = true
+          await addImage(await item.getType(image))
+        } else if (item.types.includes('text/plain')) {
+          const pasted = (await (await item.getType('text/plain')).text()).trim()
+          if (pasted) found = true
+          if (pasted) setText((t) => (t.trim() ? `${t.trimEnd()}\n\n${pasted}` : pasted))
+        }
       }
+      if (!found) setBanner('Nothing to paste. Copy a screenshot or some text first.')
+    } catch {
+      setBanner("Didn't paste. Tap the button again and then tap the small Paste bubble, or long-press the text box and choose Paste.")
     }
   }
 
@@ -281,7 +302,7 @@ export default function App() {
       .filter((f): f is File => !!f)
     if (files.length) {
       e.preventDefault()
-      addFiles(files)
+      files.forEach(addImage)
     }
   }
 
@@ -395,20 +416,9 @@ export default function App() {
           onPress={(b) => setText(tapButton(text, b, BUTTONS))}
         />
         <div className="row">
-          <button className="icon attach" onClick={() => fileInput.current?.click()} aria-label="Add image">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>
+          <button className="icon attach" onClick={pasteFromClipboard} aria-label="Paste from clipboard">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 10v7M9 14l3 3 3-3"/></svg>
           </button>
-          <input
-            ref={fileInput}
-            type="file"
-            accept="image/*"
-            multiple
-            hidden
-            onChange={(e) => {
-              if (e.target.files) addFiles(Array.from(e.target.files))
-              e.target.value = ''
-            }}
-          />
           <textarea
             rows={1}
             value={text}

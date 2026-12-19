@@ -13,7 +13,7 @@ It's powered by Claude. It runs entirely in Safari on your phone, and there's no
 - **Opening prompt.** Write what the call is and how you want answers at the start. It applies to every answer on that call, is saved with it, and is offered again on the next one.
 - **Quick buttons.** Saved prompts above the text box. A tap fills the box without sending, so you can attach a screenshot or add a note first; tap again to take it back out. They're defined in `src/buttons.ts`.
 - **Looks things up.** When a question needs current or specific facts, Claude can search the web or read a link you paste.
-- **Handles screenshots and photos.** Paste a screenshot of an error, a dashboard or an email, or take a photo of your laptop screen, and ask about it.
+- **Handles screenshots.** Copy a screenshot of an error, a dashboard or an email, tap the clipboard button, and ask about it. If your Mac and iPhone share an Apple account, a screenshot copied on the Mac (⌃⇧⌘4) can be pasted on the phone.
 - **Takes typed questions.** Type anything, ask follow-ups like "shorter" or "more detail on the second point", or tap **Answer** to answer the customer's latest question right away.
 - **Shows technical answers properly.** Configuration snippets, API examples and code come back formatted, with a copy button.
 
