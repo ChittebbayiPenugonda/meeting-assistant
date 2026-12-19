@@ -83,7 +83,7 @@ ${
     ? `My message: ${ask}`
     : input.images?.length
       ? 'Help me with what is in the image, in the context of what was just said on the call.'
-      : 'Work out what is going on right now from the last lines, using what came before to understand it, and give me what I need next.'
+      : 'Work out what is going on right now from the last lines, using what came before to understand it, and give me what I need next. Make it quick: open with two or three sentences I can say right now, and add bullets or code only if they are needed to answer.'
 }`,
   })
   msgs.push({ role: 'user', content })
@@ -117,6 +117,9 @@ export function ask(settings: Settings, input: AskInput, cb: AskCallbacks): AskH
     SYSTEM +
     '\n\nYou can search the web and fetch pages. Use them only when the answer depends on current or specific facts you are unsure of (recent events, prices, a company or product, docs for a specific version). Most interview and technical questions need no search: answer them directly.'
   const messages = buildMessages(input)
+  // A bare tap on Answer is for questions asked live: start writing at once.
+  // Typed prompts, buttons and screenshots get to think first.
+  const quick = !input.text?.trim() && !input.images?.length
 
   let current: { abort: () => void } | null = null
   let aborted = false
@@ -132,7 +135,7 @@ export function ask(settings: Settings, input: AskInput, cb: AskCallbacks): AskH
         system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
         messages,
         output_config: { effort: EFFORT },
-        thinking: { type: 'adaptive' },
+        thinking: { type: quick ? 'between_tools' : 'adaptive' },
         tools: WEB_TOOLS,
         // If a safety classifier declines, retry on a suitable model instead of failing.
         betas: ['server-side-fallback-2026-07-01'],
