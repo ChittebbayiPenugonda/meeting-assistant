@@ -5,6 +5,7 @@ import { splitAnswer } from '../llm'
 export interface Exchange {
   id: string
   kind: 'auto' | 'manual'
+  label?: string // the quick button that asked it
   question: string
   images: string[]
   answer: string
@@ -22,7 +23,7 @@ export function AnswerCard({ x, defaultOpen }: { x: Exchange; defaultOpen: boole
   useEffect(() => setOpen(defaultOpen), [defaultOpen])
 
   const { q, body } = splitAnswer(x.answer)
-  const title = q || x.question || (x.images.length ? 'Image' : 'Latest question')
+  const title = x.label || q || x.question || (x.images.length ? 'Image' : 'Latest question')
   const live = x.status === 'thinking' || x.status === 'streaming'
 
   return (
@@ -34,12 +35,12 @@ export function AnswerCard({ x, defaultOpen }: { x: Exchange; defaultOpen: boole
       </button>
       {open && (
         <div className="card-body">
-          {x.kind === 'manual' && (x.images.length > 0 || (x.question && q && x.question !== q)) && (
+          {x.kind === 'manual' && (x.images.length > 0 || (!x.label && x.question && q && x.question !== q)) && (
             <div className="asked">
               {x.images.map((src, i) => (
                 <img key={i} src={src} alt="" />
               ))}
-              {x.question && x.question !== q && <span>{x.question}</span>}
+              {!x.label && x.question && x.question !== q && <span>{x.question}</span>}
             </div>
           )}
           {x.status === 'thinking' && (

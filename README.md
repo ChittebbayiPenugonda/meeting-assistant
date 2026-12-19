@@ -9,6 +9,8 @@ It's powered by Claude. It runs entirely in Safari on your phone, and there's no
 - **Answers customer questions as they come up.** Pricing, product capabilities, integrations, troubleshooting steps, policy details: each answer opens with a one-line restatement of the question, then a sentence you can say out loud, then a few supporting points.
 - **Knows your business.** Paste product notes, pricing, FAQs, talk tracks or account details into *About me and this call* in Settings, and answers draw on them.
 - **Tells you and the customer apart.** With Deepgram speech recognition, the transcript shows **Me** and **Them**, and only the customer's questions trigger answers.
+- **Remembers the call.** The transcript is saved with times as the call goes, so a reload or closed tab doesn't lose it. Questions read the last 3 minutes by default; pick anything from 1 minute to the whole call next to the quick buttons, or just say it ("what did they want in the last 20 minutes?"). Past calls are under the clock icon, and you can open one and ask about it.
+- **Quick buttons.** One-tap prompts above the text box. Rename, reorder, rewrite or add your own in Settings, and choose how far back each one reads.
 - **Looks things up.** When a question needs current or specific facts, Claude can search the web or read a link you paste.
 - **Handles screenshots and photos.** Paste a screenshot of an error, a dashboard or an email, or take a photo of your laptop screen, and ask about it.
 - **Takes typed questions.** Type anything, ask follow-ups like "shorter" or "more detail on the second point", or tap **Answer** to answer the customer's latest question right away.
@@ -55,7 +57,7 @@ laptop speaker ──► iPhone mic ──► speech-to-text ──► transcrip
                                                    answer streams onto the screen
 ```
 
-- Each phrase from the customer is sent to Claude as soon as it's transcribed, together with the recent conversation and the questions already answered.
+- Each phrase from the customer is sent to Claude as soon as it's transcribed, together with the last 3 minutes of the conversation and the questions already answered.
 - If there's nothing to answer, the request stops after a few words and nothing appears. Otherwise the answer streams in, with the newest on top.
 - Requests are never cancelled midway. A question split across two phrases is checked again as a whole.
 - The app is a static site. Your phone talks directly to Anthropic (and to Deepgram, if you use it) with your own keys.
@@ -78,7 +80,7 @@ Every new phrase from the customer is one small Claude request. On Sonnet 5.5, a
 
 - API keys are stored only in Safari on your phone, and are sent only to the services they belong to.
 - Audio goes to Apple's speech service (Safari) or to Deepgram. Transcripts and images go to Anthropic.
-- Nothing is kept after you reload the page.
+- Transcripts and answers are saved only in your browser, until you delete them under the clock icon or clear the site's data. Pasted images are not saved. Safari may clear a site's data after about a week without a visit.
 - Recording and transcription rules vary by place and by company. Let customers know when a call is being transcribed, and follow your organization's policies.
 
 ## Development

@@ -178,3 +178,32 @@ input, select, textarea { font: inherit; font-size: 16px; color: var(--text); }
 .intro { background: var(--surface); border: 1px solid var(--border); padding: 12px; border-radius: 12px; font-size: 14.5px; margin: 0 0 16px; }
 .fine { font-size: 13px; color: var(--muted); }
 .danger { color: var(--live); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; margin-top: 8px; width: 100%; }
+
+/* quick prompts */
+.icon.settings { margin-left: 0; }
+.quickbar { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; scrollbar-width: none; }
+.quickbar::-webkit-scrollbar { display: none; }
+.quickbar > * { flex-shrink: 0; height: 36px; border-radius: 18px; padding: 0 13px; font-size: 14px; }
+.quick { background: var(--surface); border: 1px solid var(--border); }
+.quick:active { border-color: var(--accent); }
+.quickbar .span { font-size: 14px; background: none; border: 1px solid transparent; color: var(--muted); padding: 0 2px; }
+
+/* quick button editor */
+.hint-top { margin-bottom: 10px; }
+.qb { border: 1px solid var(--border); border-radius: 12px; padding: 4px 10px 10px; margin-bottom: 10px; }
+.qb-row { display: flex; gap: 4px; align-items: center; }
+.qb-row input { flex: 1; min-width: 0; }
+.qb-row button { width: 36px; height: 40px; margin-top: 6px; color: var(--muted); }
+.qb-row button:disabled { opacity: .3; }
+.qb textarea { field-sizing: content; min-height: 66px; resize: none; }
+.qb-actions { display: flex; gap: 8px; }
+.qb-actions button, .new-call { border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; background: var(--surface); }
+
+/* saved calls */
+.new-call { width: 100%; font-weight: 600; margin-bottom: 14px; }
+.saved { display: flex; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); margin-bottom: 8px; }
+.saved-open { flex: 1; min-width: 0; text-align: left; padding: 11px 13px; }
+.saved-open b { display: block; font-size: 14.5px; }
+.saved-open em { font-style: normal; color: var(--accent); }
+.saved-open span { display: block; color: var(--muted); font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.saved-del { width: 44px; color: var(--muted); }

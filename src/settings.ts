@@ -2,6 +2,21 @@ export type ModelId = 'claude-opus-5-5' | 'claude-sonnet-5-5' | 'claude-haiku-5-
 export type Effort = 'low' | 'medium' | 'high'
 export type SttProvider = 'webspeech' | 'deepgram'
 
+/** A one-tap prompt. `minutes` is how far back it reads; unset follows the main screen. */
+export interface QuickButton {
+  id: string
+  label: string
+  prompt: string
+  minutes?: number
+}
+
+export const DEFAULT_BUTTONS: QuickButton[] = [
+  { id: 'say', label: 'What do I say?', prompt: 'What should I say next? Give me the words, ready to say out loud.' },
+  { id: 'missed', label: 'What did I miss?', prompt: 'I stopped paying attention. Tell me the current topic, anything decided, and anything asked of me.' },
+  { id: 'ask', label: 'Ask them', prompt: 'Give me three good questions I could ask them next, based on what was just said.' },
+  { id: 'recap', label: 'Recap', prompt: 'Recap the call so far: main points, decisions and open items.', minutes: 0 },
+]
+
 export interface Settings {
   apiKey: string
   model: ModelId
@@ -14,6 +29,9 @@ export interface Settings {
   deepgramKey: string
   lang: string
   context: string
+  /** How many minutes of the call your questions read; 0 is the whole call. */
+  lookBack: number
+  buttons: QuickButton[]
 }
 
 export const MODELS: { id: ModelId; label: string }[] = [
@@ -34,6 +52,8 @@ export const DEFAULTS: Settings = {
   deepgramKey: '',
   lang: 'en-US',
   context: '',
+  lookBack: 3,
+  buttons: DEFAULT_BUTTONS,
 }
 
 const KEY = 'meeting-copilot.settings.v1'

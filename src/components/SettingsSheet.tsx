@@ -1,3 +1,4 @@
+import { QuickButtonsEditor } from './QuickButtonsEditor'
 import { MODELS, type Effort, type ModelId, type Settings, type SttProvider } from '../settings'
 
 export function SettingsSheet({
@@ -100,6 +101,9 @@ export function SettingsSheet({
           />
         </label>
 
+        <h3>Quick buttons</h3>
+        <QuickButtonsEditor buttons={s.buttons} onChange={(b) => set('buttons', b)} />
+
         <h3>Listening</h3>
 
         <label>
@@ -136,7 +140,7 @@ export function SettingsSheet({
         </label>
 
         <button className="danger" onClick={onClear}>
-          Clear transcript and answers
+          Delete this call's transcript and answers
         </button>
 
         <p className="fine">

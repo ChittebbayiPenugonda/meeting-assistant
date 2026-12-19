@@ -1,11 +1,12 @@
 import Anthropic from '@anthropic-ai/sdk'
 import type { Settings } from './settings'
+import type { Recall } from './transcript'
 
 export const NO_QUESTION = 'NO_QUESTION'
 
 const SYSTEM = `You are a real-time meeting copilot. The user is on a live call and glances at your answers on their phone while talking, so every answer must be fast to read and immediately usable.
 
-The transcript comes from a phone microphone sitting next to the user's laptop, and it has speech-recognition errors. Infer the intended words, especially technical terms that were misheard. Lines may be labeled by automatic speaker detection: "Me:" is the user, "Them:" is the other side, and "Speaker N:" means the user hasn't said which voice is theirs yet. Labels are occasionally wrong. Without labels, the transcript mixes everyone.
+The transcript comes from a phone microphone sitting next to the user's laptop, and it has speech-recognition errors. Infer the intended words, especially technical terms that were misheard. Lines may be labeled by automatic speaker detection: "Me:" is the user, "Them:" is the other side, and "Speaker N:" means the user hasn't said which voice is theirs yet. Labels are occasionally wrong. Without labels, the transcript mixes everyone. Each line starts with the time it was said, and the transcript's "covers" note says which stretch of the call you were given. If the user asks about something that isn't in that stretch, say it isn't in the part you can see and suggest choosing a longer look-back; never guess what was said.
 
 Answer format:
 - First line exactly: "Q: " followed by the question restated in 12 words or fewer.
@@ -24,7 +25,7 @@ export interface Turn {
 
 export interface AskInput {
   mode: 'auto' | 'manual'
-  transcript: string
+  transcript: Recall
   newSpeech?: string // auto mode
   text?: string // manual mode
   images?: string[]
@@ -51,7 +52,7 @@ function buildMessages(input: AskInput): Anthropic.Beta.BetaMessageParam[] {
     msgs.push({ role: 'assistant', content: t.answer })
   })
 
-  const transcript = input.transcript.slice(-8000) || '(nothing transcribed yet)'
+  const transcript = `<transcript covers="${input.transcript.covers}">\n${input.transcript.text || '(nothing transcribed yet)'}\n</transcript>`
   const answered = input.history
     .filter((t) => t.kind === 'auto')
     .slice(-10)
@@ -64,7 +65,7 @@ function buildMessages(input: AskInput): Anthropic.Beta.BetaMessageParam[] {
   if (input.mode === 'auto') {
     content.push({
       type: 'text',
-      text: `<transcript>\n${transcript}\n</transcript>
+      text: `${transcript}
 
 <new_speech>\n${input.newSpeech}\n</new_speech>
 
@@ -76,7 +77,7 @@ Does the new speech contain a question, problem or request the user should respo
     const ask = input.text?.trim()
     content.push({
       type: 'text',
-      text: `<transcript>\n${transcript}\n</transcript>
+      text: `${transcript}
 
 ${
   ask

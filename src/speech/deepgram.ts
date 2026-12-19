@@ -29,7 +29,8 @@ export function createDeepgram(apiKey: string, lang: string, h: SpeechHandlers):
   let keepAlive: number | undefined
   let wanted = false
   let retries = 0
-  // Deepgram numbers speakers per connection, so ids are scoped to it.
+  // Deepgram numbers speakers per connection, so ids are scoped to it. The
+  // connect time keeps them unique across saved calls too.
   let epoch = 0
 
   interface Word {
@@ -88,7 +89,7 @@ export function createDeepgram(apiKey: string, lang: string, h: SpeechHandlers):
     ws = new WebSocket(`wss://api.deepgram.com/v1/listen?${params}`, ['token', apiKey])
     ws.onopen = () => {
       retries = 0
-      epoch++
+      epoch = Date.now()
       h.onState(true)
       keepAlive = window.setInterval(() => {
         if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'KeepAlive' }))

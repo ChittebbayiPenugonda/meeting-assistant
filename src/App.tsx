@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ask, describeError, NO_QUESTION, splitAnswer, type AskHandle, type Turn } from './llm'
-import { loadSettings, saveSettings, type Settings } from './settings'
+import { loadSettings, saveSettings, type QuickButton, type Settings } from './settings'
 import { createWebSpeech, webSpeechSupported } from './speech/webSpeech'
 import { createDeepgram } from './speech/deepgram'
 import type { SpeechEngine } from './speech/types'
@@ -8,12 +8,18 @@ import { fileToDataUrl } from './images'
 import { AnswerCard, type Exchange } from './components/AnswerCard'
 import { SettingsSheet } from './components/SettingsSheet'
 import { TranscriptView } from './components/TranscriptView'
-import { toText, type Seg } from './transcript'
+import { CallsSheet } from './components/CallsSheet'
+import { QuickBar } from './components/QuickBar'
+import { createJournal, deleteMeeting, listMeetings, type Meeting } from './meetings'
+import { AUTO_MINUTES, connectionOf, minutesFromText, recall, toggleMe, WHOLE_CALL, type Seg } from './transcript'
 
 const uid = () => Math.random().toString(36).slice(2, 10)
 const wordCount = (s: string) => (s.trim() ? s.trim().split(/\s+/).length : 0)
 const ENROLL_MS = 5000
 const NO_SEG: Seg = { text: '' }
+// Reopening the page this soon picks the call back up. Safari reloads tabs on
+// its own, so a call must survive that without any taps.
+const RESUME_MS = 30 * 60 * 1000
 
 export default function App() {
   const [settings, setSettings] = useState<Settings>(loadSettings)
@@ -21,7 +27,7 @@ export default function App() {
   const [listening, setListening] = useState(false)
   const [finals, setFinals] = useState<Seg[]>([])
   const [interim, setInterim] = useState<Seg>(NO_SEG)
-  const [me, setMeState] = useState<string | null>(null)
+  const [me, setMeState] = useState<string[]>([])
   const [enrolling, setEnrolling] = useState(false)
   const [checking, setChecking] = useState<false | string>(false)
   const [exchanges, setExchanges] = useState<Exchange[]>([])
@@ -29,12 +35,15 @@ export default function App() {
   const [images, setImages] = useState<string[]>([])
   const [banner, setBanner] = useState<string | null>(null)
   const [showTranscript, setShowTranscript] = useState(false)
+  const [showCalls, setShowCalls] = useState(false)
 
   const settingsRef = useRef(settings)
   settingsRef.current = settings
   const finalsRef = useRef<Seg[]>([])
   const interimRef = useRef<Seg>(NO_SEG)
-  const meRef = useRef<string | null>(null) // which speaker id is the user
+  const meRef = useRef<string[]>([]) // the user's speaker id on each connection
+  const savedAnswers = useRef(0)
+  const callRef = useRef({ id: uid(), startedAt: Date.now() })
   const enrollRef = useRef<Map<string, number> | null>(null) // word counts per speaker while learning your voice
   const exchangesRef = useRef<Exchange[]>([])
   exchangesRef.current = exchanges
@@ -62,17 +71,92 @@ export default function App() {
       .reverse() // state is newest-first
       .map((x) => ({ kind: x.kind, question: x.question, images: x.images, answer: x.answer }))
 
-  const fullTranscript = () => toText([...finalsRef.current, interimRef.current], meRef.current)
+  // ---------- the saved call ----------
 
-  const setMe = (spk: string | null) => {
-    meRef.current = spk
-    setMeState(spk)
+  const [journal] = useState(() =>
+    createJournal(
+      (): Meeting | null => {
+        const answers = exchangesRef.current
+          .filter((x) => x.status === 'done' && x.answer)
+          .map(({ id, kind, label, question, answer, model }) => ({ id, kind, label, question, answer, model }))
+        if (!finalsRef.current.length && !answers.length) return null
+        return { ...callRef.current, updatedAt: Date.now(), segs: finalsRef.current, me: meRef.current, answers }
+      },
+      () => setBanner("Couldn't save this call in the browser. Everything still works, but a reload would lose it."),
+    ),
+  )
+
+  // Show a saved call, or an empty one.
+  const load = (m: Meeting | null) => {
+    autoRef.current?.handle.abort()
+    autoRef.current = null
+    autoPending.current = false
+    window.clearTimeout(pauseTimer.current)
+    setChecking(false)
+    callRef.current = m ? { id: m.id, startedAt: m.startedAt } : { id: uid(), startedAt: Date.now() }
+    finalsRef.current = m?.segs ?? []
+    consumedRef.current = finalsRef.current.length // never auto-answer old speech
+    setFinals(finalsRef.current)
+    meRef.current = m?.me ?? []
+    setMeState(meRef.current)
+    const xs = (m?.answers ?? []).map((a): Exchange => ({ ...a, images: [], status: 'done' }))
+    savedAnswers.current = xs.length // opening a call isn't a change to it
+    exchangesRef.current = xs
+    setExchanges(xs)
   }
+
+  const openCall = async (m: Meeting | null) => {
+    if (wantListenRef.current) stopListening()
+    await journal.flush()
+    load(m)
+    setShowCalls(false)
+  }
+
+  useEffect(() => {
+    listMeetings()
+      .then(([latest]) => {
+        // Don't replace anything that already started while storage was opening.
+        if (wantListenRef.current || finalsRef.current.length || exchangesRef.current.length) return
+        if (latest && Date.now() - latest.updatedAt < RESUME_MS) load(latest)
+      })
+      .catch(() => {})
+    const save = () => {
+      if (document.visibilityState === 'hidden') journal.flush()
+    }
+    document.addEventListener('visibilitychange', save)
+    window.addEventListener('pagehide', journal.flush)
+    return () => {
+      document.removeEventListener('visibilitychange', save)
+      window.removeEventListener('pagehide', journal.flush)
+    }
+  }, [])
+
+  // Save when an answer finishes (not on every streamed word).
+  const answered = exchanges.filter((x) => x.status === 'done').length
+  useEffect(() => {
+    if (answered > savedAnswers.current) journal.changed()
+    savedAnswers.current = answered
+  }, [answered])
+
+  // The part of the call an answer reads. Once listening stops, "the last
+  // 3 minutes" means the last 3 minutes of the call, not of the clock.
+  const lookBack = (minutes: number) => {
+    const last = finalsRef.current[finalsRef.current.length - 1]?.t
+    const end = wantListenRef.current ? Date.now() : (last ?? Date.now())
+    return recall(finalsRef.current, interimRef.current, meRef.current, minutes, end)
+  }
+
+  const setMe = (next: string[]) => {
+    meRef.current = next
+    setMeState(next)
+    journal.changed()
+  }
+  const isMe = (spk?: string) => !!spk && meRef.current.includes(spk)
 
   // Speech from the other side only. Your own lines never trigger an answer.
   const othersText = (segs: Seg[]) =>
     segs
-      .filter((x) => x.text && !(x.spk && x.spk === meRef.current))
+      .filter((x) => x.text && !isMe(x.spk))
       .map((x) => x.text)
       .join(' ')
 
@@ -105,7 +189,7 @@ export default function App() {
     setChecking('checking for a question…')
     const handle = ask(
       s,
-      { mode: 'auto', transcript: fullTranscript(), newSpeech, history: history() },
+      { mode: 'auto', transcript: lookBack(AUTO_MINUTES), newSpeech, history: history() },
       {
         onText: (snap) => {
           const entry = autoRef.current
@@ -215,15 +299,14 @@ export default function App() {
         interimRef.current = seg
         setInterim(seg)
         // Don't schedule checks while you're the one talking.
-        if (t && !(spk && spk === meRef.current)) onSpeechActivity(false)
+        if (t && !isMe(spk)) onSpeechActivity(false)
       },
       onFinal: (t: string, spk?: string) => {
-        // After a reconnect Deepgram renumbers speakers, so "me" must be picked again.
-        if (spk && meRef.current && spk.split(':')[0] !== meRef.current.split(':')[0]) setMe(null)
         countForEnroll(t, spk)
-        finalsRef.current = [...finalsRef.current, { text: t, spk }]
+        finalsRef.current = [...finalsRef.current, { text: t, spk, t: Date.now() }]
         setFinals(finalsRef.current)
-        if (!(spk && spk === meRef.current)) onSpeechActivity(true)
+        journal.changed()
+        if (!isMe(spk)) onSpeechActivity(true)
       },
       onError: (m: string) => setBanner(m),
       onState: (on: boolean) => {
@@ -246,8 +329,9 @@ export default function App() {
       engine = createWebSpeech(s.lang, handlers)
     }
     engineRef.current = engine
-    // Speaker ids are per connection; a new session means asking again.
-    setMe(null)
+    if (!finalsRef.current.length) callRef.current.startedAt = Date.now()
+    // Ask the browser not to evict saved calls.
+    navigator.storage?.persist?.().catch(() => {})
     wantListenRef.current = true
     setListening(true)
     acquireWakeLock()
@@ -265,29 +349,35 @@ export default function App() {
     setEnrolling(false)
     wakeLock.current?.release?.().catch(() => {})
     wakeLock.current = null
+    journal.flush()
   }
 
   // ---------- manual ask ----------
 
-  const send = () => {
+  // `button` is the quick button pressed; without one, the text box is sent.
+  const send = (button?: QuickButton) => {
     const s = settingsRef.current
     if (!s.apiKey) {
       setShowSettings(true)
       return
     }
-    const q = text.trim()
+    const q = (button?.prompt ?? text).trim()
+    // A look-back named in the question can widen the chosen one, never shrink it.
+    const chosen = button?.minutes ?? s.lookBack
+    const named = minutesFromText(q)
+    const minutes = chosen === WHOLE_CALL || named === WHOLE_CALL ? WHOLE_CALL : Math.max(chosen, named ?? 0)
     const imgs = images
     const id = uid()
     const started = performance.now()
     let first = true
-    setExchanges((xs) => [{ id, kind: 'manual', question: q, images: imgs, answer: '', status: 'thinking' }, ...xs])
-    setText('')
+    setExchanges((xs) => [{ id, kind: 'manual', label: button?.label, question: q, images: imgs, answer: '', status: 'thinking' }, ...xs])
+    if (!button) setText('') // a button leaves your draft alone
     setImages([])
     // Typing or "Answer now" covers the speech so far.
     consumedRef.current = finalsRef.current.length
     const handle = ask(
       s,
-      { mode: 'manual', transcript: fullTranscript(), text: q, images: imgs, history: history() },
+      { mode: 'manual', transcript: lookBack(minutes), text: q, images: imgs, history: history() },
       {
         onText: (snap) => {
           patch(id, first ? { answer: snap, status: 'streaming', ttft: performance.now() - started } : { answer: snap })
@@ -337,25 +427,31 @@ export default function App() {
       setEnrolling(false)
       if (!counts) return
       const best = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]
-      if (best) setMe(best[0])
+      if (best) setMe(meRef.current.includes(best[0]) ? meRef.current : toggleMe(meRef.current, best[0]))
       else setBanner("Didn't catch your voice. Try again, speaking a full sentence, or tap a label in the transcript.")
     }, ENROLL_MS)
   }
 
+  // Deletes a call for good. The pending save is dropped so it can't return.
+  const forget = (id: string) => {
+    journal.discard()
+    deleteMeeting(id).catch(() => setBanner("Couldn't delete the saved copy of that call. Try again from Saved calls."))
+  }
+
   const clearSession = () => {
-    autoRef.current?.handle.abort()
-    autoRef.current = null
-    finalsRef.current = []
-    consumedRef.current = 0
-    setFinals([])
-    setExchanges([])
+    if (!confirm("Delete this call's transcript and answers? This cannot be undone.")) return
+    forget(callRef.current.id)
+    load(null)
     setShowSettings(false)
   }
 
+  // The connection now in use: you're asked which voice is yours once on each.
+  const lastVoice = interim.spk ?? finals[finals.length - 1]?.spk
+  const voices = lastVoice && connectionOf(lastVoice)
   const canDiarize = listening && settings.stt === 'deepgram'
   const speakerHint = !canDiarize ? null : enrolling ? (
     <div className="hint live">Say a sentence or two now so I learn your voice…</div>
-  ) : !me ? (
+  ) : !me.some((m) => connectionOf(m) === voices) ? (
     <div className="hint" onClick={(e) => e.stopPropagation()}>
       Which voice is yours?{' '}
       <button className="link" onClick={enroll}>
@@ -381,7 +477,10 @@ export default function App() {
         >
           Auto {settings.autoAnswer ? 'on' : 'off'}
         </button>
-        <button className="icon" onClick={() => setShowSettings(true)} aria-label="Settings">
+        <button className="icon" onClick={() => journal.flush().then(() => setShowCalls(true))} aria-label="Saved calls">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
+        </button>
+        <button className="icon settings" onClick={() => setShowSettings(true)} aria-label="Settings">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         </button>
       </header>
@@ -392,7 +491,7 @@ export default function App() {
         me={me}
         expanded={showTranscript}
         onToggle={() => setShowTranscript((v) => !v)}
-        onPickMe={(spk) => setMe(spk === me ? null : spk)}
+        onPickMe={(spk) => setMe(toggleMe(meRef.current, spk))}
         status={checking}
         hint={speakerHint}
         placeholder={listening ? 'Listening… put the phone near your laptop speaker.' : 'Tap Start listening when the call begins.'}
@@ -426,6 +525,12 @@ export default function App() {
             ))}
           </div>
         )}
+        <QuickBar
+          minutes={settings.lookBack}
+          onMinutes={(lookBack) => updateSettings({ ...settings, lookBack })}
+          buttons={settings.buttons}
+          onPress={send}
+        />
         <div className="row">
           <button className="icon attach" onClick={() => fileInput.current?.click()} aria-label="Add image">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>
@@ -454,11 +559,26 @@ export default function App() {
               }
             }}
           />
-          <button className="send" onClick={send}>
+          <button className="send" onClick={() => send()}>
             {canSend ? 'Send' : 'Answer'}
           </button>
         </div>
       </footer>
+
+      {showCalls && (
+        <CallsSheet
+          currentId={callRef.current.id}
+          onOpen={openCall}
+          onNew={() => openCall(null)}
+          onDeleted={(id) => {
+            if (id !== callRef.current.id) return
+            if (wantListenRef.current) stopListening()
+            journal.discard()
+            load(null)
+          }}
+          onClose={() => setShowCalls(false)}
+        />
+      )}
 
       {showSettings && (
         <SettingsSheet

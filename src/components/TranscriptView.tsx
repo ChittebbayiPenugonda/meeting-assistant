@@ -13,7 +13,7 @@ export function TranscriptView({
 }: {
   finals: Seg[]
   interim: Seg
-  me: string | null
+  me: string[]
   expanded: boolean
   onToggle: () => void
   onPickMe: (spk: string) => void
@@ -33,10 +33,10 @@ export function TranscriptView({
       {shown.map((g, i) => {
         const label = speakerLabel(g.spk, me)
         return (
-          <div className={`seg ${g.spk && g.spk === me ? 'mine' : ''}`} key={i}>
+          <div className={`seg ${label === 'Me' ? 'mine' : ''}`} key={i}>
             {label && (
               <button
-                className={`who ${g.spk === me ? 'me' : ''}`}
+                className={`who ${label === 'Me' ? 'me' : ''}`}
                 onClick={(e) => {
                   e.stopPropagation()
                   onPickMe(g.spk!)
