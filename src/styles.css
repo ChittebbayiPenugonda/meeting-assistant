@@ -128,6 +128,8 @@ input, select, textarea { font: inherit; font-size: 16px; color: var(--text); }
 .codeblock pre { margin: 0; padding: 12px 14px; background: var(--code-bg); color: #e6e6e6; overflow-x: auto; font-size: 13px; line-height: 1.5; }
 .codeblock pre code { font-family: var(--mono); white-space: pre; overflow-wrap: normal; }
 .codeblock pre code.hljs { background: transparent; padding: 0; overflow: visible; width: max-content; min-width: 100%; }
+/* Plain text, such as a prompt to paste elsewhere, is read rather than scanned: wrap it. */
+.codeblock pre code.language-text { white-space: pre-wrap; overflow-wrap: anywhere; width: auto; }
 /* The header stays put while the code under it scrolls sideways. */
 .code-head { display: flex; justify-content: space-between; align-items: center; padding: 6px 8px 6px 14px; background: var(--code-bg); color: #9a9993; font: 12px var(--mono); border-bottom: 1px solid rgba(255,255,255,.08); }
 .copy-code { font: 12px/1.4 -apple-system, system-ui, sans-serif; padding: 4px 10px; border-radius: 7px; color: #ddd; background: rgba(255,255,255,.1); }
