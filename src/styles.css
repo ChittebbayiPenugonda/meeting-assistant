@@ -173,11 +173,13 @@ input, select, textarea { font: inherit; font-size: 16px; color: var(--text); }
 
 /* quick prompts */
 .to-sessions { color: var(--muted); font-size: 15px; padding: 8px 4px; }
-.quickbar { display: flex; gap: 4px; padding-bottom: 7px; }
-.quickbar > * { height: 34px; border-radius: 17px; padding: 0 9px; font-size: 14px; }
-.quick { background: var(--surface); border: 1px solid var(--border); }
-.quick:active { border-color: var(--accent); }
-.quickbar .span { font-size: 14px; background: none; border: 1px solid transparent; color: var(--muted); padding: 0 2px; }
+.quickbar { display: flex; gap: 3px; padding-bottom: 7px; overflow-x: auto; scrollbar-width: none; }
+.quickbar::-webkit-scrollbar { display: none; }
+.quickbar > * { height: 36px; border-radius: 18px; font-size: 14px; }
+/* Buttons share the row; it only scrolls on a phone too narrow for them. */
+.quick { flex: 1 0 auto; min-width: 28px; padding: 0 3px; background: var(--surface); border: 1px solid var(--border); }
+.quick:active { border-color: var(--accent); color: var(--accent); }
+.quickbar .span { flex: none; width: 56px; font-size: 13px; background: none; border: 0; color: var(--muted); padding: 0; }
 
 /* session list */
 .saved { display: flex; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); margin-bottom: 6px; }
