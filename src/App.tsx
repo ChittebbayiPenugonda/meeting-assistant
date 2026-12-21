@@ -8,7 +8,7 @@ import { fileToDataUrl } from './images'
 import { AnswerCard, type Exchange } from './components/AnswerCard'
 import { SettingsSheet } from './components/SettingsSheet'
 import { TranscriptView } from './components/TranscriptView'
-import { BUTTONS, matchButton, tapButton } from './buttons'
+import { shortcutMessage } from './buttons'
 import { SessionList } from './components/SessionList'
 import { QuickBar } from './components/QuickBar'
 import { createJournal, listMeetings, type Meeting } from './meetings'
@@ -227,21 +227,21 @@ export default function App() {
 
   // ---------- manual ask ----------
 
-  const send = () => {
+  // `shortcut` is the button tapped; without one, this is Answer or Send.
+  const send = (shortcut?: string) => {
     const s = settingsRef.current
     if (!s.apiKey) {
       setShowSettings(true)
       return
     }
-    const q = text.trim()
-    const { button, extra } = matchButton(text, BUTTONS)
+    const q = shortcut ? shortcutMessage(shortcut, text) : text.trim()
     // A look-back named in the question can widen the chosen one, never shrink it.
     const chosen = s.lookBack
     const named = minutesFromText(q)
     const minutes = chosen === WHOLE_CALL || named === WHOLE_CALL ? WHOLE_CALL : Math.max(chosen, named ?? 0)
     const imgs = images
     const id = uid()
-    setExchanges((xs) => [{ id, kind: 'manual', label: button ? button.label + (extra ? ` · ${extra}` : '') : undefined, question: q, images: imgs, answer: '', status: 'thinking' }, ...xs])
+    setExchanges((xs) => [{ id, kind: 'manual', label: shortcut && q, question: q, images: imgs, answer: '', status: 'thinking' }, ...xs])
     setText('')
     setImages([])
     const handle = ask(
@@ -401,9 +401,7 @@ export default function App() {
         <QuickBar
           minutes={settings.lookBack}
           onMinutes={(lookBack) => updateSettings({ ...settings, lookBack })}
-          buttons={BUTTONS}
-          activeId={matchButton(text, BUTTONS).button?.id}
-          onPress={(b) => setText(tapButton(text, b, BUTTONS))}
+          onPress={send}
         />
         <div className="row">
           <button className="icon attach" onClick={pasteFromClipboard} aria-label="Paste from clipboard">
@@ -422,7 +420,7 @@ export default function App() {
               }
             }}
           />
-          <button className="send" onClick={send}>
+          <button className="send" onClick={() => send()}>
             {canSend ? 'Send' : 'Answer'}
           </button>
         </div>

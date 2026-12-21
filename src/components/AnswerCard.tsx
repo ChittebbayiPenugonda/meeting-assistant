@@ -22,7 +22,7 @@ export function AnswerCard({ x, defaultOpen }: { x: Exchange; defaultOpen: boole
   useEffect(() => setOpen(defaultOpen), [defaultOpen])
 
   const { q, body } = splitAnswer(x.answer)
-  const title = x.label || q || x.question || (x.images.length ? 'Image' : 'Latest question')
+  const title = (x.label && q ? `${x.label} · ${q}` : x.label) || q || x.question || (x.images.length ? 'Image' : 'Latest question')
   const live = x.status === 'thinking' || x.status === 'streaming'
 
   return (
