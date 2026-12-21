@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { BUTTONS as B, matchButton, tapButton } from '../src/buttons.ts'
 
-const [debug, , , code] = B
+const debug = B.find((b) => b.id === 'debug')!
+const code = B.find((b) => b.id === 'code')!
 
 test('tapping fills, swaps and clears, keeping what you typed', () => {
   assert.equal(tapButton('', code, B), code.prompt)
@@ -19,5 +20,9 @@ test('the sent text is traced back to its button', () => {
 })
 
 test('the buttons shown, in order', () => {
-  assert.deepEqual(B.map((b) => b.label), ['debug', 'full', 'alt', 'code', 'tests'])
+  assert.deepEqual(B.map((b) => b.label), ['hl', 'rv', 'sum', 'pr', 'code', 'tests', 'tc', 'xp', 'debug', 'alt', 'full'])
+})
+
+test('no prompt starts with another, so a sent one is traced to the right button', () => {
+  for (const b of B) assert.equal(matchButton(b.prompt, B).button?.id, b.id)
 })

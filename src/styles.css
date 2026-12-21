@@ -173,9 +173,8 @@ input, select, textarea { font: inherit; font-size: 16px; color: var(--text); }
 
 /* quick prompts */
 .to-sessions { color: var(--muted); font-size: 15px; padding: 8px 4px; }
-.quickbar { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 8px; scrollbar-width: none; }
-.quickbar::-webkit-scrollbar { display: none; }
-.quickbar > * { flex-shrink: 0; height: 36px; border-radius: 18px; padding: 0 11px; font-size: 14px; }
+.quickbar { display: flex; flex-wrap: wrap; gap: 5px; padding-bottom: 7px; }
+.quickbar > * { height: 34px; min-width: 38px; border-radius: 17px; padding: 0 10px; font-size: 14px; }
 .quick { background: var(--surface); border: 1px solid var(--border); }
 .quick.active { border-color: var(--accent); color: var(--accent); }
 .quick:active { border-color: var(--accent); }
