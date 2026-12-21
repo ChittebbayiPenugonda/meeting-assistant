@@ -17,3 +17,7 @@ test('the sent text is traced back to its button', () => {
   assert.equal(m.extra, 'use C++')
   assert.equal(matchButton('hello', B).button, null)
 })
+
+test('the buttons shown, in order', () => {
+  assert.deepEqual(B.map((b) => b.label), ['debug', 'full', 'alt', 'code', 'tests'])
+})
