@@ -16,14 +16,21 @@ function loadEngine() {
 
 let count = 0
 
+const HAND = "Kalam, 'Comic Sans MS', 'Chalkboard SE', cursive"
+
 async function draw(code: string, dark: boolean): Promise<string> {
   const mermaid = await loadEngine()
+  // Box sizes are measured with the font, so wait (briefly) for the handwriting font.
+  await Promise.race([document.fonts.load('16px Kalam').catch(() => {}), new Promise((r) => setTimeout(r, 1500))])
   mermaid.initialize({
     startOnLoad: false,
     securityLevel: 'strict', // labels come from a model: no scripts, links or raw HTML
     suppressErrorRendering: true,
     theme: dark ? 'dark' : 'neutral',
-    fontFamily: '-apple-system, system-ui, sans-serif',
+    // Hand-drawn, Excalidraw-style boxes and lines, the same on every redraw.
+    look: 'handDrawn',
+    handDrawnSeed: 7,
+    fontFamily: HAND,
     htmlLabels: false, // plain SVG text scales cleanly in Safari
   })
   return (await mermaid.render(`diagram-${++count}`, code)).svg
